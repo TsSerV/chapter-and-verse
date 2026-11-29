@@ -1,6 +1,7 @@
 # How it answers
 
-What happens between a question and an answer, and a first look at how well it works.
+What happens between a question and an answer, how the answer is checked, and a first
+look at how well it works.
 
 ## Loading the Act
 
@@ -29,11 +30,45 @@ the model reads the section around it.
 
 ## Answering
 
-Claude gets the five sections, then the question. It is told to answer only from them, to
-cite the section after each claim, and to say so and cite nothing when they do not answer
-the question. The reply carries the answer and the sections it was given. Both are
-stored, with the date each section's text is in force from. The model is set by
+Claude gets the five sections, then the question. It must reply in JSON: a list of
+claims, each with one plain statement, the number of the section it comes from, and a
+quote of at least five words copied from that section. Claude's API holds the reply to
+that shape with a JSON schema. The quote must be one unbroken run of the Act's words. It
+keeps paragraph letters such as (a), and it quotes a list item on its own, without the
+words that open the list. If the sections do not answer the question, Claude is told to
+return no claims.
+
+The answer text is built from the claims: the text of each one, followed by its section,
+such as [s. 86]. So it cannot say more than the claims do. The model is set by
 `CLAUDE_MODEL` in the [settings](../README.md#settings).
+
+## Checking the answer
+
+Every claim is checked before the reply goes out, against the same sections the model was
+given:
+
+1. The cited section must be one of the five. If not: `unknown_section`.
+2. The quote must have at least five words, because a shorter one would match almost any
+   section. If not: `quote_too_short`.
+3. The words of the quote must be in the section's text as one unbroken run, in the same
+   order. If not: `quote_not_found`.
+
+The comparison uses whole words only, letters and digits, in lower case. The Act has curly
+quotes and long dashes, and a model copies them in its own way, so punctuation does not
+count. Paragraph letters do: "(a)" is the word "a". A quote that drops a letter, or joins
+the words that open a list to a later item, fails.
+
+If every claim is `verified`, the reply has `"status": "answered"`. If one claim fails, or
+there are no claims, the reply has `"status": "refused"`, the answer "I cannot answer this
+from the sections of the Act that I found." and no claims. One failed claim refuses the
+whole answer, because dropping it could change the meaning of the rest.
+
+A refusal is not lost. The stored answer keeps every claim with its verdict, so
+`GET /answers/{id}` shows why the service refused. Answers stored before the check existed
+have the status `unverified`.
+
+The check proves that the quoted words are in the cited section. It does not prove that
+they support the claim.
 
 ## A first look
 
@@ -76,11 +111,70 @@ cited a section outside its sources. Answers took 1.2 to 4.1 seconds, median 1.9
 
 Twelve questions are a first look, not an evaluation.
 
+### With the check
+
+The same fourteen questions on 28 November 2026, with `claude-haiku-4-5`, claims, quotes
+and the check, in two runs. After the first run the prompt gained its sentences on
+paragraph letters and list items. The second run used the prompt as it is now. Each
+question was asked once per run.
+
+| | 21 November, no check | First run | Second run |
+| --- | --- | --- | --- |
+| Answered and right | 10 | 3 | 6 |
+| Answered and wrong | 0 | 0 | 1 |
+| Refused, the model found no answer | 4 | 3 | 3 |
+| Refused, a claim failed its check | not checked | 8 | 4 |
+
+Every failed check was `quote_not_found`. Each quote starts on the Act's words and leaves
+them at one point:
+
+| What the model did | First run | Second run |
+| --- | --- | --- |
+| Left out a paragraph letter such as (a), and nothing else | 5 | 3 |
+| Joined the words that open a list to a later item | 4 | 4 |
+| Left out a phrase in the middle | 2 | 1 |
+| Left out one word | 1 | 0 |
+
+Nine of the twelve failures in the first run came from lists, which is why the prompt now
+asks for letters to be kept and for a list item to be quoted on its own. In the second
+run the model kept letters more often, but it still joined list items to the words that
+open the list. The second run refused four answers on the check:
+
+- What must a written statement of employment particulars contain? 24 of 25 claims
+  verified. One quote from s. 1 joins the words that open a list to item (b).
+- Can I ask my employer for flexible working? Both quotes from s. 80F leave out
+  paragraph letters.
+- What counts as a protected disclosure by a whistleblower? 7 of 8 claims verified. The
+  quote from s. 43A leaves out "(as defined by section 43B)".
+- When is a dismissal for redundancy? All four quotes from s. 139 fail. One leaves out a
+  letter, and three join the words that open a list to a later item.
+
+All four were right on 21 November. That is the cost of the check: one quote that is not
+word for word refuses an answer that may be right. Some of the change between the runs is
+chance. "What reasons make a dismissal fair?" passed in the second run because the model
+copied "of a kind" in full this time, and that was a dropped word, not a list.
+
+One answer passed the check and is wrong. Asked "Can my employer take money out of my
+wages?", the model wrote two claims from s. 59, about pay for time off, with quotes copied
+exactly. Section 59 covers only time off for pension scheme trustees under s. 58, and
+neither claim is about deductions from wages, which are in s. 13. The search did not find
+s. 13. In the first run the same question was refused, only because one quote skipped a
+phrase.
+
+The seven answered replies of the second run have 22 claims, all verified. Read by hand
+against the section, the quote supports the claim in 11, partly in 9, and not in 2.
+"Partly" means part of the claim is outside its quote, or the claim drops a condition the
+section sets. For example, the claims from s. 98 say that a dismissal for one of its
+reasons "is fair", but s. 98(4) still asks whether the employer acted reasonably. The two
+that do not are the wrong answer above.
+
+Answers in the second run took 1.2 to 12.2 seconds, median 3.2, against a median of 1.9
+on 21 November. The slowest was the reply with 25 claims.
+
 ## What is not there yet
 
-- Nothing checks that a cited section exists or says what the answer claims.
-- The service does not refuse on its own. Only the model's instructions make it say no,
-  and a refusal can still carry a citation.
+- Nothing checks that a quote supports its claim, or that the claims answer the question.
+  The quote can be real and the claim still wrong.
 - The prompt does not name the Act. In one refusal the model suggested looking in the
   Employment Rights Act 1996, the Act it was reading.
 - One Act, at one version. Earlier versions, and the parts of the UK a section applies

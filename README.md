@@ -9,13 +9,15 @@ If no provision supports a claim, it will not answer.
 ## Status
 
 Early. Currently an HTTP API with three endpoints. `POST /ask` finds the sections of the
-Employment Rights Act 1996 closest in meaning to the question, gives them to Claude with
-the question, and returns the answer with a citation after each claim and the sections it
-was given. All requests share one pooled connection to Claude. A call that gets no
-response, such as a timeout or a dropped connection, is retried up to three times with
-backoff. An error status from Claude is not retried. Every successful answer is stored
-with its question, the sections it was given and the date their text is in force from,
-the model, latency and request ID, and `GET /answers/{answer_id}` reads it back.
+Employment Rights Act 1996 closest in meaning to the question and gives them to Claude with
+the question. Claude returns claims, each with the section it comes from and a quote
+copied from that section. The service checks every quote against the section's text. If
+a claim fails its check, or there are no claims, it refuses. All requests share one pooled
+connection to Claude. A call that gets no response, such as a timeout or a dropped
+connection, is retried up to three times with backoff. An error status from Claude is not
+retried. Every answer, refused or not, is stored with its question, its claims and what
+each check found, the sections it was given and the date their text is in force from, the
+model, latency and request ID, and `GET /answers/{answer_id}` reads it back.
 `GET /health` reports that the process can serve requests.
 
 Open models now run on a GPU in AWS, served by vLLM behind KServe on an EKS cluster that
@@ -27,10 +29,10 @@ each measurement is its own run in MLflow. `/ask` does not use the open models y
 still calls Claude.
 
 One Act is loaded: the Employment Rights Act 1996, 410 sections at the version in force
-from 30 October 2026. The citations are not checked yet. Nothing verifies that a cited
-section says what the answer claims, and the service does not refuse on its own when the
-sections do not hold the answer. Both come next. [How it answers](docs/answers.md) has the
-steps and a first look at the results.
+from 30 October 2026. The check proves that the quoted words are in the cited section. It
+does not prove that they support the claim. An evaluation set that measures that comes
+next. [How it answers](docs/answers.md) has the steps, the check and a first look at the
+results.
 
 ## Results
 
@@ -128,43 +130,79 @@ curl -X POST http://127.0.0.1:8000/ask \
   -d '{"question": "How much notice must my employer give me before ending my job?"}'
 ```
 
-The reply looks like this. `sources` has five sections, cut to two here:
+The reply looks like this. It has three claims and five sources, cut to two of each here:
 
 ```json
 {
-  "answer_id": 2,
-  "answer": "The notice your employer must give you depends on your length of continuous employment:\n\n- **Less than 2 years**: at least one week's notice [s. 86(1)(a)]\n- **2 years or more but less than 12 years**: at least one week's notice for each year of continuous employment [s. 86(1)(b)]\n- **12 years or more**: at least twelve weeks' notice [s. 86(1)(c)]\n\nThese requirements apply if you have been continuously employed for one month or more [s. 86(1)].",
+  "answer_id": 45,
+  "status": "answered",
+  "answer": "If you have worked continuously for less than two years, your employer must give you at least one week's notice. [s. 86] If you have worked continuously for two years or more but less than twelve years, your employer must give you at least one week's notice for each year of continuous employment. [s. 86] If you have worked continuously for twelve years or more, your employer must give you at least twelve weeks' notice. [s. 86]",
+  "claims": [
+    {"text": "If you have worked continuously for less than two years, your employer must give you at least one week's notice.", "section": "86", "quote": "is not less than one week's notice if his period of continuous employment is less than two years", "verdict": "verified"},
+    {"text": "If you have worked continuously for two years or more but less than twelve years, your employer must give you at least one week's notice for each year of continuous employment.", "section": "86", "quote": "is not less than one week's notice for each year of continuous employment if his period of continuous employment is two years or more but less than twelve years", "verdict": "verified"}
+  ],
   "sources": [
     {"act": "ukpga/1996/18", "number": "86", "title": "Rights of employer and employee to minimum notice.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/86", "valid_from": "2026-10-30"},
     {"act": "ukpga/1996/18", "number": "150", "title": "Resignation.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/150", "valid_from": "2026-10-30"}
   ],
-  "latency_ms": 1885
+  "latency_ms": 3353
 }
 ```
 
 Read the stored answer back by its ID:
 
 ```sh
-curl http://127.0.0.1:8000/answers/2
+curl http://127.0.0.1:8000/answers/45
 ```
 
-It has the same answer and sources, shortened here, with the question, the model, the
-request ID and the time it was stored:
+It has the same answer, claims and sources, shortened here, with the question, the model,
+the request ID and the time it was stored:
 
 ```json
 {
-  "id": 2,
-  "request_id": "c901bdff-2706-451f-ba0c-1c74adf31b2f",
+  "id": 45,
+  "request_id": "783ac90b-cd89-4884-b545-2fe0d1242190",
   "question": "How much notice must my employer give me before ending my job?",
-  "answer": "The notice your employer must give you depends on your length of continuous employment: ...",
+  "status": "answered",
+  "answer": "If you have worked continuously for less than two years, your employer must give you at least one week's notice. [s. 86] ...",
+  "claims": [
+    {"text": "If you have worked continuously for less than two years, your employer must give you at least one week's notice.", "section": "86", "quote": "is not less than one week's notice if his period of continuous employment is less than two years", "verdict": "verified"}
+  ],
   "sources": [
     {"act": "ukpga/1996/18", "number": "86", "title": "Rights of employer and employee to minimum notice.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/86", "valid_from": "2026-10-30"}
   ],
   "model": "claude-haiku-4-5",
-  "latency_ms": 1885,
-  "created_at": "2026-11-21T15:43:51.634819Z"
+  "latency_ms": 3353,
+  "created_at": "2026-11-29T06:32:58.968650Z"
 }
 ```
+
+When a claim fails its check, the reply has `"status": "refused"` and no claims. The
+stored answer keeps them, with the check that failed. Shortened here to one claim and one
+source:
+
+```json
+{
+  "id": 35,
+  "request_id": "56b9ce55-b999-48b4-b43f-de05cf4e545e",
+  "question": "Can I ask my employer for flexible working?",
+  "status": "refused",
+  "answer": "I cannot answer this from the sections of the Act that I found.",
+  "claims": [
+    {"text": "An employee cannot make more than two applications for flexible working to the same employer during any 12 month period.", "section": "80F", "quote": "An employee may not make more than two applications under this section to the same employer during any period of 12 months", "verdict": "quote_not_found"}
+  ],
+  "sources": [
+    {"act": "ukpga/1996/18", "number": "80F", "title": "Statutory right to request contract variation", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/80F", "valid_from": "2026-10-30"}
+  ],
+  "model": "claude-haiku-4-5",
+  "latency_ms": 3148,
+  "created_at": "2026-11-28T07:51:10.840919Z"
+}
+```
+
+In s. 80F(4) the words "make more than two applications" come after the paragraph letter
+(a), and the quote leaves the letter out.
+[Checking the answer](docs/answers.md#checking-the-answer) explains why that fails.
 
 An ID that does not exist returns 404.
 
@@ -173,10 +211,11 @@ Logs are structured JSON, one object per line. Every line written during a reque
 quote it when you report a problem. One `/ask` call logs a line like this:
 
 ```json
-{"outcome": "ok", "question_length": 62, "sections": ["86", "150", "52", "142", "136"], "latency_ms": 1885, "event": "ask", "request_id": "c901bdff-2706-451f-ba0c-1c74adf31b2f", "level": "info", "timestamp": "2026-11-21T15:43:53.521307Z"}
+{"outcome": "ok", "status": "answered", "question_length": 62, "sections": ["86", "150", "52", "142", "136"], "verdicts": ["verified", "verified", "verified"], "latency_ms": 3353, "event": "ask", "request_id": "783ac90b-cd89-4884-b545-2fe0d1242190", "level": "info", "timestamp": "2026-11-29T06:33:02.298750Z"}
 ```
 
-The question itself is never logged, only its length and the sections found for it.
+The question itself is never logged, only its length, the sections found for it and what
+each check found.
 
 Interactive API docs are at http://127.0.0.1:8000/docs.
 
@@ -199,8 +238,8 @@ The last two are read from the environment only, not from `.env`.
 
 ## Guides
 
-- [How it answers](docs/answers.md): loading an Act, finding sections, and a first look at
-  the results.
+- [How it answers](docs/answers.md): loading an Act, finding sections, checking each
+  claim, and a first look at the results.
 - [Running on Kubernetes](docs/kubernetes.md): the service on a local kind cluster.
 - [Registering models in MLflow](docs/model-registry.md): which model is served, at which
   commit, with which settings.
@@ -248,11 +287,12 @@ the Terraform, with no AWS credentials.
 src/chapter_and_verse/   the package
   main.py                FastAPI app, startup (client pool, database, logging), the endpoints
   models.py              request and response shapes, with input limits
-  llm.py                 the prompt, the Claude call and its retries, behind a small Answerer type
+  llm.py                 the prompt, the claims schema, the Claude call and its retries
   legislation.py         downloads an Act from legislation.gov.uk and reads its sections
   embeddings.py          text to vectors, with a small model on the CPU
   ingest.py              loads an Act: sections, chunks and their vectors
   retrieval.py           finds the sections closest in meaning to a question
+  verify.py              checks that each claim quotes the section it cites
   db.py                  the answers, sections and chunks tables, and a database session per request
   config.py              settings read from the environment
   errors.py              exception types and the handlers that hide internals
