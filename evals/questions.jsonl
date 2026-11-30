@@ -1,0 +1,50 @@
+{"id": "notice-from-employer", "question": "How much notice must my employer give me before ending my job?", "expected": ["86"]}
+{"id": "unfair-dismissal-service", "question": "How long must I work before I can claim unfair dismissal?", "expected": ["108"]}
+{"id": "written-statement", "question": "What must a written statement of employment particulars contain?", "expected": ["1"]}
+{"id": "redundancy-pay-amount", "question": "How is a redundancy payment calculated?", "expected": ["162"]}
+{"id": "flexible-working", "question": "Can I ask my employer for flexible working?", "expected": ["80F"]}
+{"id": "time-off-dependant", "question": "Can I take time off to care for a dependant in an emergency?", "expected": ["57A"]}
+{"id": "protected-disclosure", "question": "What counts as a protected disclosure by a whistleblower?", "expected": ["43A", "43B"]}
+{"id": "pay-statement", "question": "Do I have a right to an itemised pay statement?", "expected": ["8"]}
+{"id": "who-is-employee", "question": "Who counts as an employee under the Act?", "expected": ["230"]}
+{"id": "redundancy-meaning", "question": "When is a dismissal for redundancy?", "expected": ["139"]}
+{"id": "wage-deductions", "question": "Can my employer take money out of my wages?", "expected": ["13"]}
+{"id": "fair-reasons", "question": "What reasons make a dismissal fair?", "expected": ["98"]}
+{"id": "dismissal-reasons-in-writing", "question": "Can I ask my employer to put the reasons for my dismissal in writing?", "expected": ["92"]}
+{"id": "resigned-because-of-employer", "question": "Does it count as dismissal if I resign because of how my employer treated me?", "expected": ["95"]}
+{"id": "unfair-dismissal-deadline", "question": "How long do I have to bring an unfair dismissal claim to a tribunal?", "expected": ["111"]}
+{"id": "dismissed-while-pregnant", "question": "Can I be dismissed because I am pregnant?", "expected": ["99"]}
+{"id": "health-and-safety-concern", "question": "Can I be sacked for raising a health and safety concern?", "expected": ["44", "100"]}
+{"id": "dismissed-for-whistleblowing", "question": "Can I be dismissed for blowing the whistle?", "expected": ["47B", "103A"]}
+{"id": "job-back", "question": "Can a tribunal order my employer to give me my job back?", "expected": ["112", "113", "114"]}
+{"id": "compensation-limit", "question": "Is there a limit on compensation for unfair dismissal?", "expected": ["124"]}
+{"id": "basic-award", "question": "How is the basic award for unfair dismissal worked out?", "expected": ["119"]}
+{"id": "redundancy-pay-service", "question": "How long must I have worked to get a redundancy payment?", "expected": ["155"]}
+{"id": "redundancy-pay-deadline", "question": "How long do I have to claim a redundancy payment?", "expected": ["164"]}
+{"id": "time-off-to-find-work", "question": "Can I take time off to look for a new job when I am being made redundant?", "expected": ["52"]}
+{"id": "antenatal-appointments", "question": "Can I take time off work for antenatal appointments?", "expected": ["55"]}
+{"id": "no-work-after-birth", "question": "Is there a period after giving birth when I am not allowed to work?", "expected": ["72"]}
+{"id": "magistrate-time-off", "question": "Can I take time off work to serve as a magistrate?", "expected": ["50"]}
+{"id": "jury-service", "question": "Can my employer punish me for being called up for jury service?", "expected": ["43M", "98B"]}
+{"id": "sunday-opt-out", "question": "How does a shop worker opt out of working on Sundays?", "expected": ["40", "41"]}
+{"id": "no-work-provided", "question": "Am I paid if my employer has no work for me on a day I normally work?", "expected": ["28"]}
+{"id": "employer-insolvent", "question": "What can I claim if my employer goes bust owing me wages?", "expected": ["182", "184"]}
+{"id": "weeks-pay-limit", "question": "Is there a maximum for a week's pay when a redundancy payment is worked out?", "expected": ["227"]}
+{"id": "business-sold", "question": "Does my continuous employment carry over if the business is sold to a new owner?", "expected": ["218"]}
+{"id": "signing-rights-away", "question": "Can my contract make me give up my right to claim unfair dismissal?", "expected": ["203"]}
+{"id": "zero-hours-other-work", "question": "Can a zero hours contract stop me from working for someone else?", "expected": ["27A"]}
+{"id": "tips", "question": "Does my employer have to pass tips on to staff?", "expected": ["27C", "27D"]}
+{"id": "carers-leave", "question": "Can I take leave to care for a relative who needs long-term care?", "expected": ["80J"]}
+{"id": "bereavement-leave", "question": "Am I entitled to leave if my child dies?", "expected": ["80EA"]}
+{"id": "guaranteed-hours", "question": "I am on a zero hours contract but work regular hours. Must my employer offer me guaranteed hours?", "expected": ["27BA"]}
+{"id": "shift-cancelled", "question": "Am I paid if my shift is cancelled at short notice?", "expected": ["27BP"]}
+{"id": "motorway-speed-limit", "question": "What is the speed limit on a motorway?", "expected": []}
+{"id": "minimum-wage-rate", "question": "How much is the national minimum wage?", "expected": []}
+{"id": "holiday-entitlement", "question": "How many days of paid holiday am I entitled to each year?", "expected": []}
+{"id": "weekly-hours-limit", "question": "What is the maximum number of hours I can be made to work in a week?", "expected": []}
+{"id": "sick-pay-rate", "question": "How much statutory sick pay will I get?", "expected": []}
+{"id": "equal-pay", "question": "Is it legal to pay a woman less than a man for the same work?", "expected": []}
+{"id": "redundancy-pay-tax", "question": "Do I pay income tax on a redundancy payment?", "expected": []}
+{"id": "state-pension-age", "question": "What is the state pension age?", "expected": []}
+{"id": "register-a-company", "question": "How do I register a limited company?", "expected": []}
+{"id": "maternity-pay-weeks", "question": "For how many weeks is statutory maternity pay paid?", "expected": []}

@@ -35,8 +35,8 @@ jobs:
           enable-cache: true
 
       - run: uv sync --locked
-      - run: uv run ruff check src tests migrations serving
-      - run: uv run mypy src serving
+      - run: uv run ruff check src tests migrations serving evals
+      - run: uv run mypy src serving evals
       - run: uv run pytest
         env:
           TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
