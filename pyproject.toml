@@ -42,7 +42,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-# So tests can import serving/, which is not part of the package.
+# So tests can import serving/ and evals/, which are not part of the package.
 pythonpath = ["."]
 filterwarnings = [
     # Inside Starlette's TestClient, not our code. Remove when Starlette fixes it.
