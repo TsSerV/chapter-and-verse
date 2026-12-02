@@ -1,11 +1,13 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
+import respx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from chapter_and_verse.db import EMBEDDING_SIZE, Chunk, Section
-from chapter_and_verse.ingest import chunk_lines, store
+from chapter_and_verse.ingest import chunk_lines, read_act, store
 from chapter_and_verse.legislation import Provision
 
 ACT = "ukpga/1996/18"
@@ -55,6 +57,16 @@ def test_a_line_longer_than_the_limit_is_a_chunk_of_its_own() -> None:
 
 def test_no_lines_give_no_chunks() -> None:
     assert chunk_lines([]) == []
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_reads_the_act_from_a_file_without_the_network(tmp_path: Path) -> None:
+    path = tmp_path / "act.xml"
+    path.write_bytes(b"<Legislation/>")
+
+    # respx fails any request without a route, so this also proves none was sent.
+    assert await read_act(ACT, path) == b"<Legislation/>"
 
 
 @pytest.mark.anyio
