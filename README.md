@@ -281,6 +281,18 @@ inside it, so a change that breaks the image fails too. It also runs
 `helm lint --strict` on the chart, and `terraform fmt -check` and `terraform validate` on
 the Terraform, with no AWS credentials.
 
+CI also measures the search. It loads a saved copy of the Act, at the version in force
+from 30 October 2026, and runs `evals/search.py` on the 40 questions in
+`evals/questions.jsonl` that the Act answers. A question is found when a section that
+answers it is among the five the search returns. The job fails when fewer than 33 are
+found. The search needs no API key, and on the saved copy it gives the same result every
+run. To run it against the Postgres from Compose, with `DATABASE_URL` set as above:
+
+```sh
+uv run python -m chapter_and_verse.ingest ukpga/1996/18 --file evals/ukpga-1996-18-2026-10-30.xml
+uv run python -m evals.search --min-hit-rate 0.825
+```
+
 ## Layout
 
 ```
@@ -298,6 +310,7 @@ src/chapter_and_verse/   the package
   errors.py              exception types and the handlers that hide internals
   middleware.py          gives each request an ID for the logs and a header
 tests/                   tests per module, a concurrency test, shared fixtures
+evals/                   evaluation questions, the search hit rate, and the saved copy of the Act it runs on
 migrations/              Alembic migrations, one file per schema change
 Dockerfile               two-stage image that runs as a non-root user
 compose.yaml             Postgres with pgvector, then the migrations, then the API
@@ -309,9 +322,13 @@ deploy/grafana/          Grafana settings and the dashboard for vLLM
 deploy/aws/              Karpenter's GPU node pool, and the GPU check Job, for EKS
 infra/aws/               Terraform for a temporary EKS cluster, and the IAM and queue for Karpenter
 docs/                    how it answers, guides for kind, the model registry and the GPU cluster, and the measurements
-.github/workflows/       CI: the checks, the image build, the chart lint, the Terraform checks
+.github/workflows/       CI: the checks, the search hit rate, the image build, the chart lint, the Terraform checks
 ```
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The copy of the Employment Rights Act 1996 in `evals/` comes from legislation.gov.uk. It
+contains public sector information licensed under the
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).

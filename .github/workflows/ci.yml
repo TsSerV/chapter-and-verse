@@ -41,6 +41,19 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
 
+      # A saved copy of the Act, so only a change in this repository can move the result.
+      - name: Load the Act
+        run: |
+          uv run alembic upgrade head
+          uv run python -m chapter_and_verse.ingest ukpga/1996/18 --file evals/ukpga-1996-18-2026-10-30.xml
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+      # 0.825 is 33 of the 40 questions. Raise it when a change finds more.
+      - name: Measure the search
+        run: uv run python -m evals.search --min-hit-rate 0.825
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 10

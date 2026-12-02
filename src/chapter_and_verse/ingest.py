@@ -1,10 +1,12 @@
 """Load one Act into the database: its sections, and a vector for each chunk of text.
 
 Usage: python -m chapter_and_verse.ingest ukpga/1996/18
+       python -m chapter_and_verse.ingest ukpga/1996/18 --file act.xml
 """
 
 import argparse
 import asyncio
+from pathlib import Path
 
 import httpx
 from sqlalchemy import delete, select
@@ -66,9 +68,16 @@ async def store(
     return count
 
 
-async def ingest(act: str) -> None:
+async def read_act(act: str, file: Path | None) -> bytes:
+    # A saved copy gives the same text every time. legislation.gov.uk gives the latest.
+    if file is not None:
+        return file.read_bytes()
     async with httpx.AsyncClient(timeout=60) as client:
-        provisions = parse_sections(await fetch_act(client, act), act)
+        return await fetch_act(client, act)
+
+
+async def ingest(act: str, file: Path | None) -> None:
+    provisions = parse_sections(await read_act(act, file), act)
     engine = create_async_engine(DatabaseSettings().database_url)
     try:
         async with async_sessionmaker(engine)() as session:
@@ -81,7 +90,13 @@ async def ingest(act: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("act", help="type/year/number, for example ukpga/1996/18")
-    asyncio.run(ingest(parser.parse_args().act))
+    parser.add_argument(
+        "--file",
+        type=Path,
+        help="read the Act from this XML file, not from legislation.gov.uk",
+    )
+    args = parser.parse_args()
+    asyncio.run(ingest(args.act, args.file))
 
 
 if __name__ == "__main__":

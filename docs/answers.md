@@ -179,4 +179,4 @@ on 21 November. The slowest was the reply with 25 claims.
   Employment Rights Act 1996, the Act it was reading.
 - One Act, at one version. Earlier versions, and the parts of the UK a section applies
   to, are not stored.
-- No evaluation set and no gate in CI.
+- CI measures the search only. Nothing measures the answers on the evaluation set yet.
