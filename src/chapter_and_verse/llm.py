@@ -19,6 +19,7 @@ from chapter_and_verse.models import Claim, Draft
 
 MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_TOKENS = 4096
 # Lists in the Act carry letters such as (a), and the verifier counts them as words.
 SYSTEM_PROMPT = (
@@ -66,17 +67,43 @@ def build_prompt(question: str, sections: list[Section]) -> str:
 
 
 async def ask_claude(prompt: str, settings: Settings, client: httpx.AsyncClient) -> str:
+    return await call_claude(
+        client,
+        settings,
+        model=settings.claude_model,
+        system=SYSTEM_PROMPT,
+        schema=DRAFT_SCHEMA,
+        prompt=prompt,
+    )
+
+
+async def call_claude(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    *,
+    model: str,
+    system: str,
+    schema: dict[str, Any],
+    prompt: str,
+    max_tokens: int = MAX_TOKENS,
+    fallbacks: bool = False,
+) -> str:
+    # One request. The reply is JSON text of the shape the schema gives.
     headers = {
         "x-api-key": settings.claude_api_token.get_secret_value(),
         "anthropic-version": ANTHROPIC_VERSION,
     }
-    body = {
-        "model": settings.claude_model,
-        "max_tokens": MAX_TOKENS,
-        "system": SYSTEM_PROMPT,
-        "output_config": {"format": {"type": "json_schema", "schema": DRAFT_SCHEMA}},
+    body: dict[str, Any] = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "system": system,
+        "output_config": {"format": {"type": "json_schema", "schema": schema}},
         "messages": [{"role": "user", "content": prompt}],
     }
+    if fallbacks:
+        # If the model declines the request, the API runs it again on another model.
+        headers["anthropic-beta"] = FALLBACK_BETA
+        body["fallbacks"] = "default"
     try:
         response = await _post_to_claude(client, headers, body)
         response.raise_for_status()

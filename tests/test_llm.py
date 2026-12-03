@@ -13,10 +13,12 @@ from chapter_and_verse.llm import (
     ANTHROPIC_VERSION,
     CANNOT_ANSWER,
     DRAFT_SCHEMA,
+    FALLBACK_BETA,
     MESSAGES_URL,
     _post_to_claude,
     ask_claude,
     build_prompt,
+    call_claude,
     parse_draft,
     write_answer,
 )
@@ -218,3 +220,57 @@ def test_write_answer_cites_the_section_after_each_claim() -> None:
         "An employee has the right. [s. 94] It needs two years. [s. 108]"
     )
     assert write_answer([]) == CANNOT_ANSWER
+
+
+@respx.mock
+async def test_call_claude_sends_the_model_prompt_and_schema_it_is_given(
+    settings: Settings, client: httpx.AsyncClient
+) -> None:
+    route = respx.post(MESSAGES_URL).mock(
+        return_value=claude_reply({"type": "text", "text": '{"ok": true}'})
+    )
+    schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
+
+    reply = await call_claude(
+        client,
+        settings,
+        model="another-model",
+        system="Check this.",
+        schema=schema,
+        prompt="Is it right?",
+        max_tokens=16000,
+    )
+
+    assert reply == '{"ok": true}'
+    sent = route.calls.last.request
+    body = json.loads(sent.content)
+    assert body["model"] == "another-model"
+    assert body["system"] == "Check this."
+    assert body["max_tokens"] == 16000
+    assert body["output_config"]["format"]["schema"] == schema
+    # Not asked for, so not sent.
+    assert "fallbacks" not in body
+    assert "anthropic-beta" not in sent.headers
+
+
+@respx.mock
+async def test_call_claude_asks_for_a_fallback_model_when_told_to(
+    settings: Settings, client: httpx.AsyncClient
+) -> None:
+    route = respx.post(MESSAGES_URL).mock(
+        return_value=claude_reply({"type": "text", "text": "{}"})
+    )
+
+    await call_claude(
+        client,
+        settings,
+        model="another-model",
+        system="Check this.",
+        schema={"type": "object"},
+        prompt="Is it right?",
+        fallbacks=True,
+    )
+
+    sent = route.calls.last.request
+    assert sent.headers["anthropic-beta"] == FALLBACK_BETA
+    assert json.loads(sent.content)["fallbacks"] == "default"
