@@ -30,8 +30,9 @@ still calls Claude.
 
 One Act is loaded: the Employment Rights Act 1996, 410 sections at the version in force
 from 30 October 2026. The check proves that the quoted words are in the cited section. It
-does not prove that they support the claim. An evaluation set that measures that comes
-next. [How it answers](docs/answers.md) has the steps, the check and a first look at the
+does not prove that they support the claim. A set of 50 questions measures the search on
+every pull request, and a judged run measures the answers. [How it answers](docs/answers.md)
+has the steps and the check, and [Evaluation](docs/evaluation.md) has the method and the
 results.
 
 ## Results
@@ -240,6 +241,8 @@ The last two are read from the environment only, not from `.env`.
 
 - [How it answers](docs/answers.md): loading an Act, finding sections, checking each
   claim, and a first look at the results.
+- [Evaluation](docs/evaluation.md): the 50 questions, the check of the search in CI, and
+  the judged answers.
 - [Running on Kubernetes](docs/kubernetes.md): the service on a local kind cluster.
 - [Registering models in MLflow](docs/model-registry.md): which model is served, at which
   commit, with which settings.
@@ -310,7 +313,7 @@ src/chapter_and_verse/   the package
   errors.py              exception types and the handlers that hide internals
   middleware.py          gives each request an ID for the logs and a header
 tests/                   tests per module, a concurrency test, shared fixtures
-evals/                   evaluation questions, the search hit rate, and the saved copy of the Act it runs on
+evals/                   the evaluation questions, the search check, the judge and the answers run, and the saved copy of the Act
 migrations/              Alembic migrations, one file per schema change
 Dockerfile               two-stage image that runs as a non-root user
 compose.yaml             Postgres with pgvector, then the migrations, then the API
@@ -321,7 +324,7 @@ deploy/mlflow/           the MLflow server for the model registry, on your own m
 deploy/grafana/          Grafana settings and the dashboard for vLLM
 deploy/aws/              Karpenter's GPU node pool, and the GPU check Job, for EKS
 infra/aws/               Terraform for a temporary EKS cluster, and the IAM and queue for Karpenter
-docs/                    how it answers, guides for kind, the model registry and the GPU cluster, and the measurements
+docs/                    how it answers, the evaluation, guides for kind, the model registry and the GPU cluster, and the measurements
 .github/workflows/       CI: the checks, the search hit rate, the image build, the chart lint, the Terraform checks
 ```
 
