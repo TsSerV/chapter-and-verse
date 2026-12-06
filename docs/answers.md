@@ -11,6 +11,10 @@ has 435 sections. 25 are repealed and left out, so 410 are stored, each with its
 title, text, address on legislation.gov.uk and the date from which that text is in force.
 For the version loaded, that date is 30 October 2026.
 
+Add `--file` to load the Act from a saved XML file instead of downloading it. The
+[evaluation](evaluation.md) and CI load `evals/ukpga-1996-18-2026-10-30.xml`, the version
+in force from 30 October 2026, so a later amendment cannot change their results.
+
 Each section is split into chunks of whole lines, up to 200 words, which keeps a chunk
 under the model's limit of 512 tokens. The section title goes in front of each chunk, so a
 chunk from the middle of a section keeps its subject. Each chunk then gets a vector of 384
@@ -109,7 +113,8 @@ misses the model said it could not answer and invented nothing, but one of those
 still cited a section. Both questions with no answer in the Act were refused. No answer
 cited a section outside its sources. Answers took 1.2 to 4.1 seconds, median 1.9.
 
-Twelve questions are a first look, not an evaluation.
+Twelve questions are a first look, not an evaluation. The [evaluation](evaluation.md) has
+50.
 
 ### With the check
 
@@ -173,10 +178,10 @@ on 21 November. The slowest was the reply with 25 claims.
 
 ## What is not there yet
 
-- Nothing checks that a quote supports its claim, or that the claims answer the question.
-  The quote can be real and the claim still wrong.
+- Nothing in a request checks that a quote supports its claim, or that the claims answer
+  the question. The quote can be real and the claim still wrong. The
+  [evaluation](evaluation.md) measures how often.
 - The prompt does not name the Act. In one refusal the model suggested looking in the
   Employment Rights Act 1996, the Act it was reading.
 - One Act, at one version. Earlier versions, and the parts of the UK a section applies
   to, are not stored.
-- CI measures the search only. Nothing measures the answers on the evaluation set yet.
