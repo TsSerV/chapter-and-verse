@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.13.10-python3.13-trixie-slim@sha256:00e2b362982a5ce19eb3a51453ed76af92ccaaedccc0236fae83b27d994ae0f3 AS builder
+FROM ghcr.io/astral-sh/uv:0.13.13-python3.13-trixie-slim@sha256:9e39bc6371dd6bbbff46f98f7228ad4aa0ba50a4082055908b4344f205c49e00 AS builder
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
 
@@ -18,7 +18,7 @@ ENV FASTEMBED_CACHE_PATH=/app/models
 RUN /app/.venv/bin/python -c "from chapter_and_verse.embeddings import FastEmbedder; FastEmbedder()" \
     && chmod -R a+rX /app/models
 
-FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 RUN groupadd --system --gid 999 app \
     && useradd --system --uid 999 --gid 999 --no-create-home app
