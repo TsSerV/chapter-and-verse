@@ -201,9 +201,10 @@ source:
 }
 ```
 
-In s. 80F(4) the words "make more than two applications" come after the paragraph letter
-(a), and the quote leaves the letter out.
-[Checking the answer](docs/answers.md#checking-the-answer) explains why that fails.
+This record is from 28 November 2026, when a quote had to be one unbroken run. The quote
+leaves out the paragraph letter (a) of s. 80F(4), so it failed. Since then a quote may
+skip words, and this one would pass as `verified_in_parts`.
+[Checking the answer](docs/answers.md#checking-the-answer) has the rule.
 
 An ID that does not exist returns 404.
 

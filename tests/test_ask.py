@@ -91,6 +91,17 @@ def test_ask_refuses_when_a_claim_fails_its_check(
     assert logs[0]["verdicts"] == ["verified", verdict]
 
 
+def test_ask_answers_when_a_quote_skips_words_and_shows_the_gap() -> None:
+    skips = {**FAKE_CLAIM, "quote": "An employee has the right by his employer"}
+    app.dependency_overrides[get_answerer] = lambda: claims_reply(skips)
+
+    body = client.post("/ask", json={"question": "Can I be dismissed unfairly?"}).json()
+
+    assert body["status"] == "answered"
+    assert body["claims"][0]["verdict"] == "verified_in_parts"
+    assert body["claims"][0]["quote"] == "An employee has the right ... by his employer"
+
+
 def test_ask_returns_503_when_the_reply_is_not_claims() -> None:
     async def not_json(prompt: str) -> str:
         return "Section 94 gives the right."
