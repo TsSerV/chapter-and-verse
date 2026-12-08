@@ -37,10 +37,11 @@ the model reads the section around it.
 Claude gets the five sections, then the question. It must reply in JSON: a list of
 claims, each with one plain statement, the number of the section it comes from, and a
 quote of at least five words copied from that section. Claude's API holds the reply to
-that shape with a JSON schema. The quote must be one unbroken run of the Act's words. It
-keeps paragraph letters such as (a), and it quotes a list item on its own, without the
-words that open the list. If the sections do not answer the question, Claude is told to
-return no claims.
+that shape with a JSON schema. The model is asked for one unbroken run of the Act's
+words, with paragraph letters such as (a) kept, and for a list item quoted on its own,
+without the words that open the list. It does not always do so, and the check below
+allows for that. If the sections do not answer the question, Claude is told to return no
+claims.
 
 The answer text is built from the claims: the text of each one, followed by its section,
 such as [s. 86]. So it cannot say more than the claims do. The model is set by
@@ -54,18 +55,26 @@ given:
 1. The cited section must be one of the five. If not: `unknown_section`.
 2. The quote must have at least five words, because a shorter one would match almost any
    section. If not: `quote_too_short`.
-3. The words of the quote must be in the section's text as one unbroken run, in the same
-   order. If not: `quote_not_found`.
+3. The words of the quote must be in the section's text, in the same order. A quote may
+   skip words: it is then read as up to three parts, each an unbroken run of at least
+   three words. If a word fits nowhere, or the quote needs more parts:
+   `quote_not_found`.
 
 The comparison uses whole words only, letters and digits, in lower case. The Act has curly
 quotes and long dashes, and a model copies them in its own way, so punctuation does not
-count. Paragraph letters do: "(a)" is the word "a". A quote that drops a letter, or joins
-the words that open a list to a later item, fails.
+count. Paragraph letters do: "(a)" is the word "a".
 
-If every claim is `verified`, the reply has `"status": "answered"`. If one claim fails, or
-there are no claims, the reply has `"status": "refused"`, the answer "I cannot answer this
-from the sections of the Act that I found." and no claims. One failed claim refuses the
-whole answer, because dropping it could change the meaning of the rest.
+A quote that is one unbroken run is `verified`. A quote in two or three parts is
+`verified_in_parts`, and the claim in the reply shows each gap as " ...", so a reader
+sees that words were skipped. A gap can change the meaning: "the right ... to be unfairly
+dismissed" passes where the section says "the right not to be". The check cannot see
+that. The [evaluation](evaluation.md) measures it.
+
+If every claim is `verified` or `verified_in_parts`, the reply has
+`"status": "answered"`. If one claim fails, or there are no claims, the reply has
+`"status": "refused"`, the answer "I cannot answer this from the sections of the Act that
+I found." and no claims. One failed claim refuses the whole answer, because dropping it
+could change the meaning of the rest.
 
 A refusal is not lost. The stored answer keeps every claim with its verdict, so
 `GET /answers/{id}` shows why the service refused. Answers stored before the check existed

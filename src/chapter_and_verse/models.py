@@ -36,10 +36,12 @@ class Verdict(StrEnum):
     """What the check of one claim found."""
 
     VERIFIED = "verified"
+    # Every part of the quote is in the section, in order, with words skipped between.
+    VERIFIED_IN_PARTS = "verified_in_parts"
     # The claim cites a section the model was not given.
     UNKNOWN_SECTION = "unknown_section"
     QUOTE_TOO_SHORT = "quote_too_short"
-    # The words are not in the cited section, in that order.
+    # Some words are not in the cited section, or the quote skips too often.
     QUOTE_NOT_FOUND = "quote_not_found"
 
 
@@ -54,6 +56,9 @@ class Claim(BaseModel):
 
 
 class CheckedClaim(Claim):
+    quote: str = Field(
+        description="Words copied from that section. ' ...' marks skipped words."
+    )
     verdict: Verdict = Field(description="What the check of the quote found.")
 
 
