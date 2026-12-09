@@ -13,7 +13,7 @@ from pydantic import BaseModel, BeforeValidator, ValidationError
 from chapter_and_verse.db import Section
 from chapter_and_verse.errors import UpstreamUnavailable
 from chapter_and_verse.llm import Answerer
-from chapter_and_verse.models import Claim
+from chapter_and_verse.models import Claim, Usage
 
 JUDGE_PROMPT = (
     "You check answers about UK legislation. You get the sections of an Act that an "
@@ -109,6 +109,7 @@ def parse_judgement(text: str, claims: int) -> Judgement:
 
 async def judge(
     question: str, claims: Sequence[Claim], sections: Sequence[Section], ask: Answerer
-) -> Judgement:
+) -> tuple[Judgement, Usage]:
+    # The usage names the model that judged. After a fallback, it is not the one asked.
     reply = await ask(build_judge_prompt(question, claims, sections))
-    return parse_judgement(reply, len(claims))
+    return parse_judgement(reply.text, len(claims)), reply.usage

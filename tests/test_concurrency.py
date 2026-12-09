@@ -7,6 +7,7 @@ from structlog.testing import capture_logs
 
 from chapter_and_verse.llm import get_answerer
 from chapter_and_verse.main import app
+from chapter_and_verse.models import Reply
 from tests.conftest import fake_answer
 
 pytestmark = pytest.mark.anyio
@@ -16,7 +17,7 @@ REQUESTS = 5
 DELAY_SECONDS = 0.2
 
 
-async def slow_fake_answer(question: str) -> str:
+async def slow_fake_answer(question: str) -> Reply:
     # Waits without blocking the event loop, like the real call to Claude.
     await asyncio.sleep(DELAY_SECONDS)
     return await fake_answer(question)
@@ -35,7 +36,7 @@ async def test_concurrent_requests_overlap() -> None:
     inside = 0
     all_inside = asyncio.Event()
 
-    async def wait_for_the_others(question: str) -> str:
+    async def wait_for_the_others(question: str) -> Reply:
         nonlocal inside
         inside += 1
         if inside == REQUESTS:

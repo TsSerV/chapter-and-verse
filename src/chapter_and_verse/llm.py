@@ -15,7 +15,7 @@ from tenacity import (
 from chapter_and_verse.config import Settings, get_settings
 from chapter_and_verse.db import Section
 from chapter_and_verse.errors import UpstreamUnavailable
-from chapter_and_verse.models import Claim, Draft
+from chapter_and_verse.models import Claim, Draft, Reply, Usage
 
 MESSAGES_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -55,9 +55,9 @@ DRAFT_SCHEMA: dict[str, Any] = {
 }
 CANNOT_ANSWER = "I cannot answer this from the sections of the Act that I found."
 
-# Takes a prompt, returns the model's reply as JSON text. The endpoint depends on this,
-# not on Claude.
-Answerer = Callable[[str], Awaitable[str]]
+# Takes a prompt, returns the reply with the model and tokens behind it. The endpoint
+# depends on this, not on Claude.
+Answerer = Callable[[str], Awaitable[Reply]]
 
 
 def build_prompt(question: str, sections: list[Section]) -> str:
@@ -66,7 +66,9 @@ def build_prompt(question: str, sections: list[Section]) -> str:
     return "\n\n".join([*parts, f"Question: {question}"])
 
 
-async def ask_claude(prompt: str, settings: Settings, client: httpx.AsyncClient) -> str:
+async def ask_claude(
+    prompt: str, settings: Settings, client: httpx.AsyncClient
+) -> Reply:
     return await call_claude(
         client,
         settings,
@@ -87,7 +89,7 @@ async def call_claude(
     prompt: str,
     max_tokens: int = MAX_TOKENS,
     fallbacks: bool = False,
-) -> str:
+) -> Reply:
     # One request. The reply is JSON text of the shape the schema gives.
     headers = {
         "x-api-key": settings.claude_api_token.get_secret_value(),
@@ -115,7 +117,7 @@ async def call_claude(
         # Timeouts and connection failures, after the last attempt.
         raise UpstreamUnavailable(f"Claude request failed: {exc!r}") from exc
 
-    return extract_text(response)
+    return read_reply(response)
 
 
 # A request that got no response is retried. An error status is not.
@@ -131,12 +133,16 @@ async def _post_to_claude(
     return await client.post(MESSAGES_URL, headers=headers, json=body)
 
 
-def extract_text(response: httpx.Response) -> str:
+def read_reply(response: httpx.Response) -> Reply:
     try:
         data: dict[str, Any] = response.json()
         blocks: list[dict[str, Any]] = data["content"]
         texts = [str(b["text"]) for b in blocks if b.get("type") == "text"]
+        # The model and tokens of the attempt that wrote the reply. After a fallback,
+        # a declined attempt is only in usage.iterations, under its own model.
+        usage = Usage.model_validate({**data["usage"], "model": data["model"]})
     except (ValueError, KeyError, TypeError) as exc:
+        # A ValidationError is a ValueError.
         raise UpstreamUnavailable("Claude sent a response we cannot read") from exc
 
     # A refusal or an empty reply has no text block.
@@ -144,7 +150,7 @@ def extract_text(response: httpx.Response) -> str:
         raise UpstreamUnavailable(
             f"No text in reply, stop_reason={data.get('stop_reason')}"
         )
-    return "".join(texts)
+    return Reply(text="".join(texts), usage=usage)
 
 
 def parse_draft(text: str) -> list[Claim]:

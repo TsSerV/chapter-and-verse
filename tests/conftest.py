@@ -13,6 +13,7 @@ from chapter_and_verse.config import Settings, get_settings
 from chapter_and_verse.db import Base, Section, get_session
 from chapter_and_verse.llm import get_answerer
 from chapter_and_verse.main import app
+from chapter_and_verse.models import Reply, Usage
 from chapter_and_verse.retrieval import get_retriever
 
 # One claim, with words that are in section 94 as fake_retrieve returns it.
@@ -21,10 +22,16 @@ FAKE_CLAIM = {
     "section": "94",
     "quote": "the right not to be unfairly dismissed",
 }
+# Not the configured "test-model", so a test can tell which of the two was stored.
+FAKE_USAGE = Usage(model="test-model-20261201", input_tokens=1200, output_tokens=80)
 
 
-async def fake_answer(prompt: str) -> str:
-    return json.dumps({"claims": [FAKE_CLAIM]})
+def fake_reply(text: str) -> Reply:
+    return Reply(text=text, usage=FAKE_USAGE)
+
+
+async def fake_answer(prompt: str) -> Reply:
+    return fake_reply(json.dumps({"claims": [FAKE_CLAIM]}))
 
 
 def fake_section(number: str, title: str, text: str) -> Section:

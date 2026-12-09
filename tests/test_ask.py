@@ -7,7 +7,8 @@ from structlog.testing import capture_logs
 from chapter_and_verse.errors import UpstreamUnavailable
 from chapter_and_verse.llm import Answerer, get_answerer
 from chapter_and_verse.main import app
-from tests.conftest import FAKE_CLAIM, fake_answer
+from chapter_and_verse.models import Reply
+from tests.conftest import FAKE_CLAIM, fake_answer, fake_reply
 
 client = TestClient(app)
 
@@ -15,7 +16,7 @@ client = TestClient(app)
 def test_ask_gives_the_answerer_the_sections_then_the_question() -> None:
     prompts: list[str] = []
 
-    async def spy(prompt: str) -> str:
+    async def spy(prompt: str) -> Reply:
         prompts.append(prompt)
         return await fake_answer(prompt)
 
@@ -40,8 +41,8 @@ def test_ask_returns_the_claims_and_an_answer_built_from_them() -> None:
 
 
 def test_ask_says_it_cannot_answer_when_there_are_no_claims() -> None:
-    async def no_claims(prompt: str) -> str:
-        return '{"claims": []}'
+    async def no_claims(prompt: str) -> Reply:
+        return fake_reply('{"claims": []}')
 
     app.dependency_overrides[get_answerer] = lambda: no_claims
 
@@ -54,8 +55,8 @@ def test_ask_says_it_cannot_answer_when_there_are_no_claims() -> None:
 
 
 def claims_reply(*claims: dict[str, str]) -> Answerer:
-    async def answer(prompt: str) -> str:
-        return json.dumps({"claims": list(claims)})
+    async def answer(prompt: str) -> Reply:
+        return fake_reply(json.dumps({"claims": list(claims)}))
 
     return answer
 
@@ -103,8 +104,8 @@ def test_ask_answers_when_a_quote_skips_words_and_shows_the_gap() -> None:
 
 
 def test_ask_returns_503_when_the_reply_is_not_claims() -> None:
-    async def not_json(prompt: str) -> str:
-        return "Section 94 gives the right."
+    async def not_json(prompt: str) -> Reply:
+        return fake_reply("Section 94 gives the right.")
 
     app.dependency_overrides[get_answerer] = lambda: not_json
 
@@ -128,7 +129,7 @@ def test_ask_returns_the_sections_it_answered_from() -> None:
 
 
 def test_ask_returns_503_when_upstream_fails() -> None:
-    async def broken(question: str) -> str:
+    async def broken(question: str) -> Reply:
         raise UpstreamUnavailable("Claude is down")
 
     app.dependency_overrides[get_answerer] = lambda: broken
@@ -158,7 +159,7 @@ def test_ask_logs_one_line_without_the_question() -> None:
 
 
 def test_ask_logs_the_outcome_and_the_upstream_failure() -> None:
-    async def broken(question: str) -> str:
+    async def broken(question: str) -> Reply:
         raise UpstreamUnavailable("Claude is down")
 
     app.dependency_overrides[get_answerer] = lambda: broken
@@ -178,9 +179,9 @@ def test_ask_logs_the_outcome_and_the_upstream_failure() -> None:
 def test_ask_does_not_call_answerer_for_invalid_input() -> None:
     calls: list[str] = []
 
-    async def spy(question: str) -> str:
+    async def spy(question: str) -> Reply:
         calls.append(question)
-        return "unused"
+        return fake_reply("unused")
 
     app.dependency_overrides[get_answerer] = lambda: spy
 

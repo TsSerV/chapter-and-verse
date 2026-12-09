@@ -11,7 +11,8 @@ from chapter_and_verse.db import Answer
 from chapter_and_verse.errors import UpstreamUnavailable
 from chapter_and_verse.llm import get_answerer
 from chapter_and_verse.main import app
-from tests.conftest import FAKE_CLAIM
+from chapter_and_verse.models import Reply
+from tests.conftest import FAKE_CLAIM, FAKE_USAGE, fake_reply
 
 pytestmark = pytest.mark.anyio
 
@@ -44,7 +45,11 @@ async def test_ask_stores_the_answer_and_reads_it_back(
     # The sections are kept with the answer, each with the date its text is in force from.
     assert record["sources"] == asked.json()["sources"]
     assert record["sources"][0]["valid_from"] == "2026-10-30"
-    assert record["model"] == test_settings.claude_model
+    # The model the reply names, not the one in the settings.
+    assert test_settings.claude_model != FAKE_USAGE.model
+    assert record["model"] == FAKE_USAGE.model
+    assert record["input_tokens"] == FAKE_USAGE.input_tokens
+    assert record["output_tokens"] == FAKE_USAGE.output_tokens
     assert record["request_id"] == asked.headers["X-Request-ID"]
     assert record["latency_ms"] == asked.json()["latency_ms"]
     # Set by the database, not by the endpoint.
@@ -56,8 +61,8 @@ async def test_a_refused_answer_keeps_the_claims_that_failed(
 ) -> None:
     bad = {**FAKE_CLAIM, "quote": "the right to be dismissed without any notice"}
 
-    async def one_bad_claim(prompt: str) -> str:
-        return json.dumps({"claims": [FAKE_CLAIM, bad]})
+    async def one_bad_claim(prompt: str) -> Reply:
+        return fake_reply(json.dumps({"claims": [FAKE_CLAIM, bad]}))
 
     app.dependency_overrides[get_answerer] = lambda: one_bad_claim
     asked = await client.post("/ask", json={"question": QUESTION})
@@ -83,7 +88,7 @@ async def test_get_answer_returns_404_when_missing(client: httpx.AsyncClient) ->
 async def test_only_successful_asks_are_stored(
     client: httpx.AsyncClient, test_db: async_sessionmaker[AsyncSession]
 ) -> None:
-    async def broken(question: str) -> str:
+    async def broken(question: str) -> Reply:
         raise UpstreamUnavailable("Claude is down")
 
     ok = await client.post("/ask", json={"question": QUESTION})

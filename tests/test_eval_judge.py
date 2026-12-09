@@ -3,7 +3,7 @@ import json
 import pytest
 
 from chapter_and_verse.errors import UpstreamUnavailable
-from chapter_and_verse.models import Claim
+from chapter_and_verse.models import Claim, Reply
 from evals.judge import (
     JUDGEMENT_SCHEMA,
     ClaimJudgement,
@@ -13,7 +13,7 @@ from evals.judge import (
     judge,
     parse_judgement,
 )
-from tests.conftest import fake_section
+from tests.conftest import FAKE_USAGE, fake_reply, fake_section
 
 pytestmark = pytest.mark.anyio
 
@@ -94,14 +94,15 @@ def test_parse_judgement_rejects_a_reply_it_cannot_count(text: str) -> None:
         parse_judgement(text, claims=2)
 
 
-async def test_judge_sends_the_prompt_and_returns_the_judgement() -> None:
+async def test_judge_sends_the_prompt_and_returns_the_judgement_and_usage() -> None:
     prompts: list[str] = []
 
-    async def ask(prompt: str) -> str:
+    async def ask(prompt: str) -> Reply:
         prompts.append(prompt)
-        return reply("yes", "partly")
+        return fake_reply(reply("yes", "partly"))
 
-    judgement = await judge("Can I be dismissed?", CLAIMS, [SECTION], ask)
+    judgement, usage = await judge("Can I be dismissed?", CLAIMS, [SECTION], ask)
 
     assert "Question: Can I be dismissed?" in prompts[0]
     assert [j.supported for j in judgement.claims] == [Support.YES, Support.PARTLY]
+    assert usage == FAKE_USAGE
