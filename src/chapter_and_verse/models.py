@@ -68,6 +68,21 @@ class Draft(BaseModel):
     claims: list[Claim]
 
 
+class Usage(BaseModel):
+    """The model that wrote a reply, and the tokens it read and wrote."""
+
+    model: str
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+
+
+class Reply(BaseModel):
+    """One reply from Claude: its text, and the model and tokens behind it."""
+
+    text: str
+    usage: Usage
+
+
 class Status(StrEnum):
     ANSWERED = "answered"
     # No claims, or a claim whose quote is not in the section it cites.
@@ -103,6 +118,14 @@ class AnswerRecord(BaseModel):
     )
     sources: list[Source] = Field(description="The sections given to the model.")
     model: str = Field(description="The Claude model that wrote the answer.")
+    input_tokens: int | None = Field(
+        ge=0,
+        description="Tokens the model read. Null on answers stored before counting.",
+    )
+    output_tokens: int | None = Field(
+        ge=0,
+        description="Tokens the model wrote. Null on answers stored before counting.",
+    )
     latency_ms: int = Field(ge=0, description="Time taken to build the answer.")
     created_at: datetime = Field(description="When the answer was stored.")
 

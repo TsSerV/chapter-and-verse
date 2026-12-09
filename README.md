@@ -17,7 +17,8 @@ connection to Claude. A call that gets no response, such as a timeout or a dropp
 connection, is retried up to three times with backoff. An error status from Claude is not
 retried. Every answer, refused or not, is stored with its question, its claims and what
 each check found, the sections it was given and the date their text is in force from, the
-model, latency and request ID, and `GET /answers/{answer_id}` reads it back.
+model that wrote it and its token counts, latency and request ID, and
+`GET /answers/{answer_id}` reads it back.
 `GET /health` reports that the process can serve requests.
 
 Open models now run on a GPU in AWS, served by vLLM behind KServe on an EKS cluster that

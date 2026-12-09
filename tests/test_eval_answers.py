@@ -7,11 +7,11 @@ import pytest
 import respx
 
 from chapter_and_verse.errors import UpstreamUnavailable
-from chapter_and_verse.models import AnswerRecord
+from chapter_and_verse.models import AnswerRecord, Reply
 from evals.answers import Outcome, Row, evaluate, main, render, run_all
 from evals.judge import Judgement
 from evals.questions import Question
-from tests.conftest import FAKE_CLAIM, fake_section
+from tests.conftest import FAKE_CLAIM, FAKE_USAGE, fake_reply, fake_section
 
 pytestmark = pytest.mark.anyio
 
@@ -46,6 +46,8 @@ def record(
                 for number in sources
             ],
             "model": "test-model",
+            "input_tokens": 1500,
+            "output_tokens": 90,
             "latency_ms": 1200,
             "created_at": datetime(2026, 12, 5, tzinfo=UTC),
         }
@@ -94,14 +96,15 @@ async def test_evaluate_asks_the_service_then_judges_an_answered_reply() -> None
     respx.get(f"{API}/answers/7").mock(return_value=httpx.Response(200, json=stored))
     prompts: list[str] = []
 
-    async def ask_judge(prompt: str) -> str:
+    async def ask_judge(prompt: str) -> Reply:
         prompts.append(prompt)
-        return judgement("yes").model_dump_json()
+        return fake_reply(judgement("yes").model_dump_json())
 
     async with httpx.AsyncClient(base_url=API) as api:
         row = await evaluate(INSIDE, api, SECTIONS, ask_judge)
 
     assert row.outcome is Outcome.RIGHT
+    assert row.judge_usage == FAKE_USAGE
     # The judge gets the cited section, and not the other source.
     assert prompts[0].startswith("Section 94. The right.")
     assert "Section 95." not in prompts[0]
@@ -113,13 +116,14 @@ async def test_evaluate_does_not_judge_a_refusal() -> None:
     stored = record("refused", "quote_not_found").model_dump(mode="json")
     respx.get(f"{API}/answers/7").mock(return_value=httpx.Response(200, json=stored))
 
-    async def ask_judge(prompt: str) -> str:
+    async def ask_judge(prompt: str) -> Reply:
         raise AssertionError("A refusal must not reach the judge")
 
     async with httpx.AsyncClient(base_url=API) as api:
         row = await evaluate(INSIDE, api, SECTIONS, ask_judge)
 
     assert row.judgement is None
+    assert row.judge_usage is None
     assert row.outcome is Outcome.CHECK_FAILED
 
 

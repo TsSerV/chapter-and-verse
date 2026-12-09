@@ -8,6 +8,7 @@ from structlog.testing import capture_logs
 from chapter_and_verse.errors import register_error_handlers
 from chapter_and_verse.llm import get_answerer
 from chapter_and_verse.main import app
+from chapter_and_verse.models import Reply
 
 client = TestClient(app)
 
@@ -132,7 +133,7 @@ def test_ask_log_line_has_the_request_id() -> None:
 
 
 def test_unhandled_error_keeps_the_request_id() -> None:
-    async def broken(question: str) -> str:
+    async def broken(question: str) -> Reply:
         raise RuntimeError("a bug")
 
     app.dependency_overrides[get_answerer] = lambda: broken

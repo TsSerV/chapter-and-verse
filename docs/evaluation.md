@@ -155,4 +155,6 @@ reading: it found conditions that a reading by hand passed.
 - The judge is a model, checked against one reader on 15 claims.
 - The check in CI covers the search only. The answers need a key and differ between runs,
   so that run is started by hand.
-- The run records no token counts, so there is no cost per answer yet.
+- Each row of `notes/eval-answers.jsonl` has the model and the token counts of the answer
+  and of the judgement, but nothing turns them into a cost per answer yet. If the judge
+  model declines and another model judges, only the second one's tokens are counted.

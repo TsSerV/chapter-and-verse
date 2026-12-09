@@ -25,7 +25,7 @@ from chapter_and_verse.config import Settings
 from chapter_and_verse.db import Section
 from chapter_and_verse.errors import UpstreamUnavailable
 from chapter_and_verse.llm import Answerer, call_claude
-from chapter_and_verse.models import AnswerRecord, Status
+from chapter_and_verse.models import AnswerRecord, Reply, Status, Usage
 from evals.judge import JUDGE_PROMPT, JUDGEMENT_SCHEMA, Judgement, Support, judge
 from evals.questions import Question, load_questions
 
@@ -53,6 +53,8 @@ class Row(BaseModel):
     record: AnswerRecord
     # Only an answered reply is judged. A refusal shows the reader no claims.
     judgement: Judgement | None = None
+    # The model that judged and its tokens. The record has the same for the answer.
+    judge_usage: Usage | None = None
 
     @property
     def found(self) -> bool:
@@ -96,8 +98,10 @@ async def evaluate(
     # The judge reads the sections the claims cite, each once.
     numbers = dict.fromkeys(claim.section.strip() for claim in record.claims)
     cited = [sections[number] for number in numbers]
-    judgement = await judge(question.question, record.claims, cited, ask_judge)
-    return Row(question=question, record=record, judgement=judgement)
+    judgement, usage = await judge(question.question, record.claims, cited, ask_judge)
+    return Row(
+        question=question, record=record, judgement=judgement, judge_usage=usage
+    )
 
 
 async def run_all(
@@ -172,7 +176,7 @@ async def main(out: Path, limit: int | None) -> int:
         httpx.AsyncClient(timeout=180) as claude,
     ):
 
-        async def ask_judge(prompt: str) -> str:
+        async def ask_judge(prompt: str) -> Reply:
             return await call_claude(
                 claude,
                 settings,

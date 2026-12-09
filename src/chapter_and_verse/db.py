@@ -48,8 +48,11 @@ class Answer(Base):
     status: Mapped[str] = mapped_column(server_default="unverified")
     # Every claim the model made and what its check found, also when the reply refused.
     claims: Mapped[list[dict[str, str]]] = mapped_column(JSON, server_default="[]")
-    # Which model wrote the answer.
+    # Which model wrote the answer, as the reply names it. Older rows have CLAUDE_MODEL.
     model: Mapped[str]
+    # Null on answers stored before the tokens were counted.
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
     latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

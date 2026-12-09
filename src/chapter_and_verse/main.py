@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from structlog.typing import FilteringBoundLogger
 
-from chapter_and_verse.config import Settings, get_settings
+from chapter_and_verse.config import get_settings
 from chapter_and_verse.db import Answer, get_session
 from chapter_and_verse.embeddings import FastEmbedder
 from chapter_and_verse.errors import register_error_handlers
@@ -97,13 +97,13 @@ async def ask(
     retrieve: Annotated[Retriever, Depends(get_retriever)],
     answer: Annotated[Answerer, Depends(get_answerer)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    settings: Annotated[Settings, Depends(get_settings)],
 ) -> AskResponse:
     start = time.perf_counter()
     # The question is user input, so only its length is logged.
     try:
         sections = await retrieve(request.question)
-        claims = parse_draft(await answer(build_prompt(request.question, sections)))
+        reply = await answer(build_prompt(request.question, sections))
+        claims = parse_draft(reply.text)
     except Exception:
         logger.warning(
             "ask",
@@ -138,7 +138,10 @@ async def ask(
         # All of them, not only the ones shown: the record says why a reply refused.
         claims=[claim.model_dump(mode="json") for claim in checked],
         sources=[source.model_dump(mode="json") for source in sources],
-        model=settings.claude_model,
+        # As the reply names it, not as CLAUDE_MODEL does.
+        model=reply.usage.model,
+        input_tokens=reply.usage.input_tokens,
+        output_tokens=reply.usage.output_tokens,
         latency_ms=latency_ms,
     )
     session.add(row)

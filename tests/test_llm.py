@@ -1,5 +1,6 @@
 import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 import pytest
@@ -22,8 +23,8 @@ from chapter_and_verse.llm import (
     parse_draft,
     write_answer,
 )
-from chapter_and_verse.models import Claim, Draft
-from tests.conftest import fake_section
+from chapter_and_verse.models import Claim, Draft, Usage
+from tests.conftest import FAKE_USAGE, fake_section
 
 pytestmark = pytest.mark.anyio
 
@@ -50,15 +51,23 @@ def no_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def claude_reply(
-    *blocks: dict[str, str], stop_reason: str = "end_turn"
+    *blocks: dict[str, Any], stop_reason: str = "end_turn", **fields: Any
 ) -> httpx.Response:
-    return httpx.Response(
-        200, json={"content": list(blocks), "stop_reason": stop_reason}
-    )
+    message = {
+        "model": FAKE_USAGE.model,
+        "content": list(blocks),
+        "stop_reason": stop_reason,
+        "usage": {
+            "input_tokens": FAKE_USAGE.input_tokens,
+            "output_tokens": FAKE_USAGE.output_tokens,
+            "cache_read_input_tokens": 0,
+        },
+    }
+    return httpx.Response(200, json=message | fields)
 
 
 @respx.mock
-async def test_returns_text_from_reply(
+async def test_returns_text_model_and_tokens_from_reply(
     settings: Settings, client: httpx.AsyncClient
 ) -> None:
     route = respx.post(MESSAGES_URL).mock(
@@ -70,7 +79,9 @@ async def test_returns_text_from_reply(
 
     answer = await ask_claude(QUESTION, settings, client)
 
-    assert answer == "On 25 May 2018."
+    assert answer.text == "On 25 May 2018."
+    # The model the reply names, not the "test-model" that was asked for.
+    assert answer.usage == FAKE_USAGE
     sent = route.calls.last.request
     assert sent.headers["x-api-key"] == "test-token"
     assert sent.headers["anthropic-version"] == ANTHROPIC_VERSION
@@ -97,7 +108,7 @@ async def test_transient_failure_is_retried(
 
     answer = await ask_claude(QUESTION, settings, client)
 
-    assert answer == "On 25 May 2018."
+    assert answer.text == "On 25 May 2018."
     assert route.call_count == 3
 
 
@@ -152,6 +163,27 @@ async def test_unreadable_reply_raises_upstream_unavailable(
     respx.post(MESSAGES_URL).mock(return_value=httpx.Response(200, text="<html>"))
 
     with pytest.raises(UpstreamUnavailable):
+        await ask_claude(QUESTION, settings, client)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"model": None},
+        {"usage": None},
+        {"usage": {"input_tokens": 1200}},
+        {"usage": {"input_tokens": -1, "output_tokens": 80}},
+    ],
+)
+@respx.mock
+async def test_reply_without_model_or_tokens_raises_upstream_unavailable(
+    fields: dict[str, Any], settings: Settings, client: httpx.AsyncClient
+) -> None:
+    respx.post(MESSAGES_URL).mock(
+        return_value=claude_reply({"type": "text", "text": "On 25 May 2018."}, **fields)
+    )
+
+    with pytest.raises(UpstreamUnavailable, match="cannot read"):
         await ask_claude(QUESTION, settings, client)
 
 
@@ -241,7 +273,7 @@ async def test_call_claude_sends_the_model_prompt_and_schema_it_is_given(
         max_tokens=16000,
     )
 
-    assert reply == '{"ok": true}'
+    assert reply.text == '{"ok": true}'
     sent = route.calls.last.request
     body = json.loads(sent.content)
     assert body["model"] == "another-model"
@@ -274,3 +306,47 @@ async def test_call_claude_asks_for_a_fallback_model_when_told_to(
     sent = route.calls.last.request
     assert sent.headers["anthropic-beta"] == FALLBACK_BETA
     assert json.loads(sent.content)["fallbacks"] == "default"
+
+
+@respx.mock
+async def test_call_claude_returns_the_model_that_served_after_a_fallback(
+    settings: Settings, client: httpx.AsyncClient
+) -> None:
+    # As the API sends it when the model asked for declines before any output.
+    declined = {"type": "message", "model": "another-model"}
+    served = {"type": "fallback_message", "model": "fallback-model"}
+    respx.post(MESSAGES_URL).mock(
+        return_value=claude_reply(
+            {
+                "type": "fallback",
+                "from": {"model": "another-model"},
+                "to": {"model": "fallback-model"},
+            },
+            {"type": "text", "text": "{}"},
+            model="fallback-model",
+            usage={
+                "input_tokens": 412,
+                "output_tokens": 264,
+                "iterations": [
+                    {**declined, "input_tokens": 535, "output_tokens": 0},
+                    {**served, "input_tokens": 412, "output_tokens": 264},
+                ],
+            },
+        )
+    )
+
+    reply = await call_claude(
+        client,
+        settings,
+        model="another-model",
+        system="Check this.",
+        schema={"type": "object"},
+        prompt="Is it right?",
+        fallbacks=True,
+    )
+
+    assert reply.text == "{}"
+    # Only the attempt that answered. The declined one ran on another model.
+    assert reply.usage == Usage(
+        model="fallback-model", input_tokens=412, output_tokens=264
+    )
