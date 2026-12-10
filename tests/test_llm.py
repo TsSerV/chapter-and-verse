@@ -16,10 +16,12 @@ from chapter_and_verse.llm import (
     DRAFT_SCHEMA,
     FALLBACK_BETA,
     MESSAGES_URL,
+    PROMPT_VERSION,
     _post_to_claude,
     ask_claude,
     build_prompt,
     call_claude,
+    fingerprint,
     parse_draft,
     write_answer,
 )
@@ -218,6 +220,18 @@ def test_schema_has_the_fields_of_the_models() -> None:
     assert set(DRAFT_SCHEMA["properties"]) == set(Draft.model_fields)
     assert set(claims["items"]["properties"]) == set(Claim.model_fields)
     assert set(claims["items"]["required"]) == set(Claim.model_fields)
+
+
+def test_prompt_version_is_a_short_fingerprint() -> None:
+    assert len(PROMPT_VERSION) == 12
+    assert set(PROMPT_VERSION) <= set("0123456789abcdef")
+
+
+def test_fingerprint_changes_with_the_text_but_not_the_key_order() -> None:
+    schema = {"type": "object", "required": ["claims"]}
+    same_schema = {"required": ["claims"], "type": "object"}
+    assert fingerprint("Answer.", schema) == fingerprint("Answer.", same_schema)
+    assert fingerprint("Answer.", schema) != fingerprint("Answer!", schema)
 
 
 def test_parse_draft_reads_the_claims() -> None:

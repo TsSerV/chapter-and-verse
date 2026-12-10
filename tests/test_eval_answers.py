@@ -46,6 +46,7 @@ def record(
                 for number in sources
             ],
             "model": "test-model",
+            "prompt_version": "test-prompt",
             "input_tokens": 1500,
             "output_tokens": 90,
             "latency_ms": 1200,

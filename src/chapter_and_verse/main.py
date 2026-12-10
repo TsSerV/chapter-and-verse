@@ -14,6 +14,7 @@ from chapter_and_verse.db import Answer, get_session
 from chapter_and_verse.embeddings import FastEmbedder
 from chapter_and_verse.errors import register_error_handlers
 from chapter_and_verse.llm import (
+    PROMPT_VERSION,
     Answerer,
     build_prompt,
     get_answerer,
@@ -140,6 +141,7 @@ async def ask(
         sources=[source.model_dump(mode="json") for source in sources],
         # As the reply names it, not as CLAUDE_MODEL does.
         model=reply.usage.model,
+        prompt_version=PROMPT_VERSION,
         input_tokens=reply.usage.input_tokens,
         output_tokens=reply.usage.output_tokens,
         latency_ms=latency_ms,
