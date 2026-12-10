@@ -118,6 +118,9 @@ class AnswerRecord(BaseModel):
     )
     sources: list[Source] = Field(description="The sections given to the model.")
     model: str = Field(description="The Claude model that wrote the answer.")
+    prompt_version: str | None = Field(
+        description="Which prompt wrote the answer. Null on answers stored before.",
+    )
     input_tokens: int | None = Field(
         ge=0,
         description="Tokens the model read. Null on answers stored before counting.",

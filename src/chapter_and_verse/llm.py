@@ -1,3 +1,5 @@
+import hashlib
+import json
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from typing import Annotated, Any
@@ -32,6 +34,9 @@ SYSTEM_PROMPT = (
     "a list, take the words from that item only, not the words that open the list. "
     "If the sections do not answer the question, return no claims."
 )
+# How each section and the question are laid out in the message.
+SECTION_LAYOUT = "Section {number}. {title}\n{text}"
+QUESTION_LAYOUT = "Question: {question}"
 # The reply must be JSON of this shape. Claude builds it under the schema, so it parses.
 DRAFT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -60,10 +65,25 @@ CANNOT_ANSWER = "I cannot answer this from the sections of the Act that I found.
 Answerer = Callable[[str], Awaitable[Reply]]
 
 
+def fingerprint(*parts: object) -> str:
+    # Sorted keys, so the same schema always gives the same text.
+    text = json.dumps(parts, sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+# Changes when the prompt, its layout or the reply's schema changes.
+PROMPT_VERSION = fingerprint(
+    SYSTEM_PROMPT, SECTION_LAYOUT, QUESTION_LAYOUT, DRAFT_SCHEMA
+)
+
+
 def build_prompt(question: str, sections: list[Section]) -> str:
     # The sections first, the question last, where the model reads it best.
-    parts = [f"Section {s.number}. {s.title}\n{s.text}" for s in sections]
-    return "\n\n".join([*parts, f"Question: {question}"])
+    parts = [
+        SECTION_LAYOUT.format(number=s.number, title=s.title, text=s.text)
+        for s in sections
+    ]
+    return "\n\n".join([*parts, QUESTION_LAYOUT.format(question=question)])
 
 
 async def ask_claude(

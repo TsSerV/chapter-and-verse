@@ -50,6 +50,8 @@ class Answer(Base):
     claims: Mapped[list[dict[str, str]]] = mapped_column(JSON, server_default="[]")
     # Which model wrote the answer, as the reply names it. Older rows have CLAUDE_MODEL.
     model: Mapped[str]
+    # Which prompt wrote it, see llm.py. Null on answers stored before it was kept.
+    prompt_version: Mapped[str | None]
     # Null on answers stored before the tokens were counted.
     input_tokens: Mapped[int | None]
     output_tokens: Mapped[int | None]

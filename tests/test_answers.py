@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from chapter_and_verse.config import Settings
 from chapter_and_verse.db import Answer
 from chapter_and_verse.errors import UpstreamUnavailable
-from chapter_and_verse.llm import get_answerer
+from chapter_and_verse.llm import PROMPT_VERSION, get_answerer
 from chapter_and_verse.main import app
 from chapter_and_verse.models import Reply
 from tests.conftest import FAKE_CLAIM, FAKE_USAGE, fake_reply
@@ -50,6 +50,7 @@ async def test_ask_stores_the_answer_and_reads_it_back(
     assert record["model"] == FAKE_USAGE.model
     assert record["input_tokens"] == FAKE_USAGE.input_tokens
     assert record["output_tokens"] == FAKE_USAGE.output_tokens
+    assert record["prompt_version"] == PROMPT_VERSION
     assert record["request_id"] == asked.headers["X-Request-ID"]
     assert record["latency_ms"] == asked.json()["latency_ms"]
     # Set by the database, not by the endpoint.

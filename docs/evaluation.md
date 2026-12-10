@@ -79,6 +79,10 @@ claims fail to answer the question. An answer to a question the Act does not ans
 wrong, whatever it says. A question whose request or judgement fails is listed as an
 error and counted nowhere.
 
+Each row of `notes/eval-answers.jsonl` keeps the stored answer with its prompt version.
+Two runs with the same version used the same prompt, so a change in their results came
+from somewhere else.
+
 Measured on 5 December 2026 with `claude-haiku-4-5` answering, one run:
 
 | Questions the Act answers | 40 |
