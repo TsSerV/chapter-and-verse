@@ -11,7 +11,7 @@ import asyncio
 import statistics
 import sys
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from enum import StrEnum
 from pathlib import Path
 
@@ -25,7 +25,7 @@ from chapter_and_verse.config import Settings
 from chapter_and_verse.db import Section
 from chapter_and_verse.errors import UpstreamUnavailable
 from chapter_and_verse.llm import Answerer, call_claude
-from chapter_and_verse.models import AnswerRecord, Reply, Status, Usage
+from chapter_and_verse.models import AnswerRecord, Reply, Status, Usage, Verdict
 from evals.judge import JUDGE_PROMPT, JUDGEMENT_SCHEMA, Judgement, Support, judge
 from evals.questions import Question, load_questions
 
@@ -122,25 +122,68 @@ async def run_all(
     return rows, [result for result in results if isinstance(result, str)]
 
 
+def versions(rows: list[Row]) -> list[str]:
+    # What the run measured. Two values in one line mean the run mixed versions.
+    def seen(values: Iterable[str]) -> str:
+        return ", ".join(sorted(set(values))) or "none"
+
+    records = [row.record for row in rows]
+    return [
+        "Model: " + seen(r.model for r in records),
+        "Prompt: " + seen(r.prompt_version or "unknown" for r in records),
+        "Index: " + seen(s.index_version for r in records for s in r.sources),
+    ]
+
+
+def support_by_check(rows: list[Row]) -> dict[Verdict, Counter[Support]]:
+    # Does the judge trust a quote that skips words as much as an unbroken one?
+    counts: dict[Verdict, Counter[Support]] = {
+        Verdict.VERIFIED: Counter(),
+        Verdict.VERIFIED_IN_PARTS: Counter(),
+    }
+    for row in rows:
+        if row.judgement is not None:
+            for j in row.judgement.claims:
+                # The judge numbers the claims from 1, in the order of the record.
+                counts[row.record.claims[j.claim - 1].verdict][j.supported] += 1
+    return counts
+
+
 def render(rows: list[Row], errors: list[str]) -> str:
     inside = [row for row in rows if row.question.answerable]
     outside = [row for row in rows if not row.question.answerable]
     by_outcome = Counter(row.outcome for row in inside)
     refused_outside = sum(row.record.status is Status.REFUSED for row in outside)
-    judgements = [row.judgement for row in rows if row.judgement is not None]
-    support = Counter(j.supported for judgement in judgements for j in judgement.claims)
     verdicts = Counter(claim.verdict for row in rows for claim in row.record.claims)
     lines = [
+        *versions(rows),
         f"Questions the Act answers: {len(inside)}",
         f"- a section that answers was among the five: {sum(r.found for r in inside)}",
         *(f"- {outcome}: {by_outcome[outcome]}" for outcome in Outcome),
         f"Questions the Act does not answer: {len(outside)}",
         f"- refused: {refused_outside}",
         f"- answered: {len(outside) - refused_outside}",
-        "Claims, by check: " + ", ".join(f"{v} {n}" for v, n in sorted(verdicts.items())),
-        "Claims of answered replies, by the judge: "
-        + ", ".join(f"{s} {support[s]}" for s in Support),
+        "Claims, by check: "
+        + ", ".join(f"{v} {n}" for v, n in sorted(verdicts.items())),
+        *(
+            f"Claims {check}, by the judge: "
+            + ", ".join(f"{s} {support[s]}" for s in Support)
+            for check, support in support_by_check(rows).items()
+        ),
     ]
+    used = [
+        (row.record.input_tokens, row.record.output_tokens)
+        for row in rows
+        if row.record.input_tokens is not None and row.record.output_tokens is not None
+    ]
+    if used:
+        # The answering model only. The judge's tokens are not counted here.
+        sent, received = zip(*used, strict=True)
+        lines.append(
+            f"Tokens for one answer, median: {statistics.median(sent):.0f} in, "
+            f"{statistics.median(received):.0f} out"
+        )
+        lines.append(f"Tokens for all answers: {sum(sent)} in, {sum(received)} out")
     if rows:
         median = statistics.median(row.record.latency_ms for row in rows)
         lines.append(f"Median time to answer: {median / 1000:.1f} s")

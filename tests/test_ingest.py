@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from chapter_and_verse.db import EMBEDDING_SIZE, Chunk, Section
-from chapter_and_verse.ingest import chunk_lines, read_act, store
+from chapter_and_verse.ingest import chunk_lines, index_version, read_act, store
 from chapter_and_verse.legislation import Provision
 
 ACT = "ukpga/1996/18"
@@ -25,6 +25,8 @@ def provision(number: str, text: str) -> Provision:
 
 
 class FakeEmbedder:
+    name = "fake-model"
+
     def __init__(self) -> None:
         self.seen: list[str] = []
 
@@ -59,6 +61,17 @@ def test_no_lines_give_no_chunks() -> None:
     assert chunk_lines([]) == []
 
 
+def test_index_version_changes_with_the_text_the_split_and_the_model() -> None:
+    version = index_version("model-a", ["one two", "three"])
+
+    assert len(version) == 12
+    assert version == index_version("model-a", ["one two", "three"])
+    assert version != index_version("model-b", ["one two", "three"])
+    assert version != index_version("model-a", ["one two", "four"])
+    # The same words, split in another place.
+    assert version != index_version("model-a", ["one", "two three"])
+
+
 @pytest.mark.anyio
 @respx.mock
 async def test_reads_the_act_from_a_file_without_the_network(tmp_path: Path) -> None:
@@ -77,7 +90,7 @@ async def test_stores_sections_with_a_vector_for_each_chunk(
     long_text = "\n".join(["word " * 150] * 3).replace(" \n", "\n").strip()
 
     async with test_db() as session:
-        count = await store(
+        count, version = await store(
             session,
             ACT,
             [provision("94", "(1) Short."), provision("98", long_text)],
@@ -92,6 +105,9 @@ async def test_stores_sections_with_a_vector_for_each_chunk(
         chunks = (await session.scalars(select(Chunk).order_by(Chunk.id))).all()
         assert [chunk.position for chunk in chunks] == [0, 0, 1, 2]
         assert len(chunks[0].embedding) == EMBEDDING_SIZE
+        # Every section of one load carries the same index version.
+        sections = (await session.scalars(select(Section))).all()
+        assert {section.index_version for section in sections} == {version}
 
 
 @pytest.mark.anyio

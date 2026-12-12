@@ -125,6 +125,7 @@ def test_ask_returns_the_sections_it_answered_from() -> None:
         "title": "The right.",
         "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/94",
         "valid_from": "2026-10-30",
+        "index_version": "test-index",
     }
 
 

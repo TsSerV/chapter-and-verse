@@ -75,6 +75,8 @@ class Section(Base):
     uri: Mapped[str]
     # The date from which this version of the text is in force.
     valid_from: Mapped[date]
+    # A fingerprint of the chunks and the embedding model of the load, see ingest.py.
+    index_version: Mapped[str] = mapped_column(server_default="unknown")
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="section")
 
 

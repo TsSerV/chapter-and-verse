@@ -10,6 +10,9 @@ MODEL = "BAAI/bge-small-en-v1.5"
 
 
 class Embedder(Protocol):
+    # The name of the model. A vector means nothing without it.
+    name: str
+
     def passages(self, texts: list[str]) -> list[list[float]]: ...
 
     def query(self, text: str) -> list[float]: ...
@@ -17,6 +20,7 @@ class Embedder(Protocol):
 
 class FastEmbedder:
     def __init__(self) -> None:
+        self.name = MODEL
         # Reads the model from FASTEMBED_CACHE_PATH when it is set. Without it, fastembed
         # downloads the model on first use into the temp folder.
         self._model = TextEmbedding(MODEL, cache_dir=os.environ.get("FASTEMBED_CACHE_PATH"))
