@@ -30,6 +30,11 @@ class Source(BaseModel):
     valid_from: date = Field(
         description="This version of the text is in force from here."
     )
+    # Sources stored before the index had a version do not have the field.
+    index_version: str = Field(
+        default="unknown",
+        description="A fingerprint of the chunks and the embedding model searched.",
+    )
 
 
 class Verdict(StrEnum):

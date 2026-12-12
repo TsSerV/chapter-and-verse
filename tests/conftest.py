@@ -42,6 +42,7 @@ def fake_section(number: str, title: str, text: str) -> Section:
         text=text,
         uri=f"http://www.legislation.gov.uk/ukpga/1996/18/section/{number}",
         valid_from=date(2026, 10, 30),
+        index_version="test-index",
     )
 
 

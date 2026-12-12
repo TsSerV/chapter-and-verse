@@ -25,7 +25,10 @@ OUTSIDE = Question(id="outside", question="What is the speed limit?", expected=[
 
 
 def record(
-    status: str, *verdicts: str, sources: tuple[str, ...] = ("94", "95")
+    status: str,
+    *verdicts: str,
+    sources: tuple[str, ...] = ("94", "95"),
+    tokens: int | None = 2000,
 ) -> AnswerRecord:
     return AnswerRecord.model_validate(
         {
@@ -42,13 +45,14 @@ def record(
                     "title": "A title.",
                     "uri": f"http://www.legislation.gov.uk/ukpga/1996/18/section/{number}",
                     "valid_from": "2026-10-30",
+                    "index_version": "test-index",
                 }
                 for number in sources
             ],
             "model": "test-model",
             "prompt_version": "test-prompt",
-            "input_tokens": 1500,
-            "output_tokens": 90,
+            "input_tokens": tokens,
+            "output_tokens": tokens and tokens // 10,
             "latency_ms": 1200,
             "created_at": datetime(2026, 12, 5, tzinfo=UTC),
         }
@@ -156,7 +160,10 @@ def test_render_counts_each_outcome_once() -> None:
     assert "- refused, a claim failed its check: 1" in text
     assert "Questions the Act does not answer: 1\n- refused: 1\n- answered: 0" in text
     assert "Claims, by check: quote_not_found 1, verified 1" in text
-    assert "Claims of answered replies, by the judge: yes 1, partly 0, no 0" in text
+    assert "Claims verified, by the judge: yes 1, partly 0, no 0" in text
+    assert "Claims verified_in_parts, by the judge: yes 0, partly 0, no 0" in text
+    assert "Tokens for one answer, median: 2000 in, 200 out" in text
+    assert "Tokens for all answers: 6000 in, 600 out" in text
     assert "Errors: 1\n- broken: HTTPStatusError(503)" in text
     assert json.loads(rows[0].model_dump_json())["question"]["id"] == "inside"
 
@@ -174,3 +181,36 @@ async def test_main_names_the_database_it_cannot_read(
     assert error.startswith("Cannot read sections from sqlite+aiosqlite:///")
     assert "no such table: sections" in error
     assert not (tmp_path / "out.jsonl").exists()
+
+
+def test_render_starts_with_the_versions_that_were_measured() -> None:
+    rows = [Row(question=OUTSIDE, record=record("refused"))]
+
+    lines = render(rows, []).splitlines()
+
+    assert lines[:3] == [
+        "Model: test-model",
+        "Prompt: test-prompt",
+        "Index: test-index",
+    ]
+
+
+def test_render_splits_the_judge_by_what_the_check_found() -> None:
+    rows = [
+        Row(
+            question=INSIDE,
+            record=record("answered", "verified", "verified_in_parts", "verified_in_parts"),
+            judgement=judgement("yes", "partly", "no"),
+        )
+    ]
+
+    text = render(rows, [])
+
+    assert "Claims verified, by the judge: yes 1, partly 0, no 0" in text
+    assert "Claims verified_in_parts, by the judge: yes 0, partly 1, no 1" in text
+
+
+def test_render_leaves_the_tokens_out_when_no_answer_has_them() -> None:
+    rows = [Row(question=OUTSIDE, record=record("refused", tokens=None))]
+
+    assert "Tokens" not in render(rows, [])
