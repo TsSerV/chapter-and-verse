@@ -58,6 +58,30 @@ limit" (s. 203), "resign" against "terminates the contract" (s. 95), and s. 108 
 "unfair". The seventh is different: for the basic award the search returned the five
 sections around s. 119, but not s. 119 itself.
 
+### What did not help
+
+A keyword search was the first thing to try for the misses. Measured on the same 40
+questions, as sections found in the first five:
+
+| Search | Found |
+| --- | --- |
+| Vector search, as the service runs it | 33 |
+| Keyword search alone, Postgres full text | 17 |
+| Both, joined by reciprocal rank fusion | 25 |
+
+The keyword search finds one of the seven misses, the question about resigning. The other
+six use everyday words where the section uses legal ones, so their words lead a keyword
+search to other sections. Joined by rank, the two lists did worse than the vector search
+alone: nine sections that answer fell out of the first five, and one came in. In eight of
+the nine the keyword list did not have the section at all, so sections that both lists
+returned ranked above it.
+
+The vector search has a section that answers in its first twenty for 37 of 40. Four of the
+seven misses are there, at ranks 7 to 16, so they are a matter of order. The other three,
+s. 13, s. 108 and s. 203, are not found at all. The service still gives the model five
+sections: ten would find 35 instead of 33, with a prompt about twice as long for every
+question.
+
 ## The answers, judged
 
 With the service running on the loaded Act, and `DATABASE_URL` and `CLAUDE_API_TOKEN`
@@ -79,58 +103,97 @@ claims fail to answer the question. An answer to a question the Act does not ans
 wrong, whatever it says. A question whose request or judgement fails is listed as an
 error and counted nowhere.
 
-Each row of `notes/eval-answers.jsonl` keeps the stored answer with its prompt version.
-Two runs with the same version used the same prompt, so a change in their results came
-from somewhere else.
+Each row of `notes/eval-answers.jsonl` keeps the stored answer with the model that served
+it, the version of the prompt and the version of the index its sections came from. The
+report starts with these three. Two runs with the same three values used the same model,
+prompt and index, so a change in their results came from somewhere else.
 
-Measured on 5 December 2026 with `claude-haiku-4-5` answering, one run:
+Two runs with `claude-haiku-4-5` answering, one on 5 December 2026 and one on 12 December
+2026. Between them the check changed: a quote may now skip words of its section
+([Checking the answer](answers.md#checking-the-answer)). The search, the prompt and the
+model stayed the same.
 
-| Questions the Act answers | 40 |
-| --- | --- |
-| Answered and right | 16 |
-| Answered and wrong | 3 |
-| Refused, the model found no answer | 2 |
-| Refused, a claim failed its check | 17 |
-| Error, the judge did not give one verdict per claim | 2 |
+| Questions the Act answers: 40 | 5 December | 12 December |
+| --- | --- | --- |
+| Answered and right | 16 | 29 |
+| Answered and wrong | 3 | 3 |
+| Refused, the model found no answer | 2 | 2 |
+| Refused, a claim failed its check | 17 | 4 |
+| Error, the judge did not give one verdict per claim | 2 | 2 |
 
-| Questions the Act does not answer | 10 |
-| --- | --- |
-| Refused | 10 |
-| Answered | 0 |
+| Questions the Act does not answer: 10 | 5 December | 12 December |
+| --- | --- | --- |
+| Refused | 10 | 10 |
+| Answered | 0 | 0 |
 
-The search decided the outcome. All 16 right answers, and 15 of the 17 refusals on the
-check, came from questions where a section that answers was among the five. All three
-wrong answers came from questions the search missed. No answer was wrong when the search
-found the section.
+The second run, as its report names it: model `claude-haiku-4-5-20251001`, prompt
+`c46d15226a96`, index `b322764dcff4`. Every stored answer of the run carries the same
+three values.
 
-The largest group is the refusals on the check. Every failed claim was `quote_not_found`,
-and in 8 of the 17 answers one claim alone refused the answer.
-[How it answers](answers.md#with-the-check) shows how such quotes leave the Act's words.
+The search still decides most outcomes. As in the first run, all three wrong answers came
+from questions the search missed, and no answer was wrong when a section that answers was
+among the five. Two missed questions counted as right, though the judge found that their
+claims answer the question only in part: the basic award from s. 118, s. 120 and s. 121,
+without the method in s. 119, and an insolvent employer from s. 166, which covers
+redundancy pay, not wages.
 
-Answers took 0.7 to 10.5 seconds, median 2.2.
+Refusals on the check fell from 17 to 4, and right answers rose from 16 to 29. In each of
+the four refusals, one claim alone refused the answer. One quote had four words, under
+the five the check needs. The other three skipped words in more places than the check
+allows. The quote from s. 139 needed four parts. The quotes from s. 29 and s. 55 left out
+paragraph letters together with a bracket or a phrase, which left a single word between
+two gaps. A part needs at least three.
 
-The three wrong answers:
+Answers took 0.7 to 6.4 seconds, median 2.1.
+
+### Quotes that skip words
+
+In the first run, 17 answers were refused on the check. Their 38 failed quotes had every
+word in the cited section, in order: 27 joined two runs of the section's words, and 11
+joined three or more. The same replies, checked again with the rule as it is now: 15 of
+the 17 pass.
+
+A gap can change what a quote says, so the report of the second run splits the judge's
+verdicts by what the check found:
+
+| Claims of answered replies | Yes | Partly | No |
+| --- | --- | --- | --- |
+| Quote in one unbroken run | 29 | 38 | 1 |
+| Quote in two or three parts | 13 | 5 | 1 |
+
+A claim in parts got "no" in 1 of 19, a whole claim in 1 of 68: 5% against 1.5%. With
+one "no" on each side, that difference is a single claim, too few to say that gaps make
+claims worse. Claims in parts got "yes" more often, 13 of 19 against 29 of 68. The one
+"no" in parts is the claim from s. 130 in the wrong answer about wages, below.
+
+### The three wrong answers
+
+The same three questions as in the first run, all missed by the search:
 
 - "Can my employer take money out of my wages?" was answered from s. 59 and s. 130. The
-  judge marked two claims "no": s. 59 is about pay for time off under s. 58 only, and
-  s. 130 is about pay under a tribunal's order to continue a contract. Neither is about
-  deductions from wages, which are in s. 13.
-- "Can I take time off work to serve as a magistrate?" was answered from s. 52, time off
-  to look for work when made redundant, and s. 57ZE, time off for ante-natal appointments.
-  The judge marked both "partly", for conditions they leave out, and found that neither is
-  about a magistrate. Time off for public duties is in s. 50.
+  judge marked the claim from s. 130 "no", and its quote is in two parts. Section 130(5)
+  is about pay under a tribunal's order to continue a contract. The gap skips words that
+  include "in respect of a normal pay period", and the quote ends before "under subsection
+  (2)", the order.
+  Without those words the claim reads it as a general rule on offsetting payments.
+  Deductions from wages are in s. 13.
+- "Can I take time off work to serve as a magistrate?" was answered from s. 52, s. 57ZE
+  and s. 191. The judge marked the claim from s. 191 "no": s. 191(5) applies only to
+  Crown employment, and the claim makes it a general rule. The other two claims are about
+  time off for other reasons. Time off for public duties is in s. 50.
 - "Can my contract make me give up my right to claim unfair dismissal?" got one claim from
-  s. 94: the right not to be unfairly dismissed exists. The judge found that it does not
-  say whether a contract can take the right away. That is s. 203, which the search did not
-  find.
+  s. 94, that the right exists. The judge marked it "yes" and found that it does not say
+  whether a contract can take the right away. That is s. 203.
 
-Each of these quotes its sections word for word, so the check in the service passes it.
-Only the judge catches it.
+The check in the service passes all three, because every quote is in its section. Only
+the judge catches them. The first is the failure that a quote with a gap makes possible:
+the check marked the gap, and the words the quote left out held the limit that the claim
+dropped.
 
 ## How far to trust the judge
 
-15 claims from the answered replies were read by hand against the Act, without the
-judge's verdict.
+15 claims from the answered replies of the first run were read by hand against the Act,
+without the judge's verdict.
 
 | Hand reading against the judge | Claims |
 | --- | --- |
@@ -150,15 +213,49 @@ its section, but s. 59 and s. 130 cover narrower cases than the claims say.
 On these 15, every "yes" from the judge was also a yes by hand. Its "partly" is worth
 reading: it found conditions that a reading by hand passed.
 
+10 claims whose quote is in parts, from six questions of the second run, were read by hand
+in the same way. They hold every such claim that the judge marked "no" or "partly", and
+four of its "yes", so they lean towards disagreement.
+
+| Hand reading against the judge | Claims |
+| --- | --- |
+| Same verdict | 4 |
+| One step apart: yes by hand, partly by the judge | 5 |
+| Opposite: yes by hand, no by the judge | 1 |
+
+The judge was again the stricter reader in all six differences. The opposite one is the
+claim from s. 130 in the wrong answer about wages: the reading by hand passed it, and the
+judge found the limit that the quote left out. In three of the ten, the reading by hand
+found that the skipped words change what the quote says. The judge marked one of them
+"no", one "partly" and one "yes". The "yes" is a claim from s. 43B whose quote skips items
+(a) to (d) of a list to reach item (e). The claim names only item (e), and the reading by
+hand said "yes" too. On these ten, no claim got "yes" from the judge where its gap made it
+wrong.
+
+## What an answer costs
+
+The median answer used 2,504 input tokens and 154 output tokens. At the list price of
+`claude-haiku-4-5` on 13 December 2026, 1 dollar for a million input tokens and 5 dollars
+for a million output tokens, that is about 0.33 cents an answer, or about 3.30 dollars for
+a thousand answers. The count covers the answering model only. The judge runs in the
+evaluation, not in a request. In the second run its 32 judgements used 60,088 input and
+14,007 output tokens, about 52 cents at the list price of `claude-opus-5-5`, against 18
+cents for all 48 answers.
+
 ## Limits
 
-- One run. The same question can get different claims on another run. With 40 questions,
-  a difference under about 15 points between two runs is noise.
+- Two runs, one before and one after the change to the check. The same question can get
+  different claims on another run. With 40 questions, a difference under about 15 points
+  between two runs is noise. The rise in right answers, from 16 to 29 of 40, is 32.5
+  points.
 - One Act, and questions written by one person, with five expected sections checked by
   hand.
-- The judge is a model, checked against one reader on 15 claims.
+- The judge is a model, checked against one reader on 25 claims, 10 of them quotes in
+  parts.
 - The check in CI covers the search only. The answers need a key and differ between runs,
   so that run is started by hand.
-- Each row of `notes/eval-answers.jsonl` has the model and the token counts of the answer
-  and of the judgement, but nothing turns them into a cost per answer yet. If the judge
-  model declines and another model judges, only the second one's tokens are counted.
+- A quote in parts can leave out a word that changes its meaning. The mark shows the gap,
+  and only the judge or a reader can say whether it matters.
+- The search is unchanged since the first run. Its seven misses are still there.
+- The judge's tokens count the model that wrote the judgement. If `claude-opus-5-5`
+  declines and another model judges, the declined attempt is not counted.
