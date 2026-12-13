@@ -16,9 +16,10 @@ a claim fails its check, or there are no claims, it refuses. All requests share 
 connection to Claude. A call that gets no response, such as a timeout or a dropped
 connection, is retried up to three times with backoff. An error status from Claude is not
 retried. Every answer, refused or not, is stored with its question, its claims and what
-each check found, the sections it was given and the date their text is in force from, the
-model that wrote it, the version of the prompt, its token counts, latency and request ID,
-and `GET /answers/{answer_id}` reads it back.
+each check found, the sections it was given, the date their text is in force from and the
+version of the index they were searched in, the model that wrote it, the version of the
+prompt, its token counts, latency and request ID, and `GET /answers/{answer_id}` reads it
+back.
 `GET /health` reports that the process can serve requests.
 
 Open models now run on a GPU in AWS, served by vLLM behind KServe on an EKS cluster that
@@ -30,8 +31,9 @@ each measurement is its own run in MLflow. `/ask` does not use the open models y
 still calls Claude.
 
 One Act is loaded: the Employment Rights Act 1996, 410 sections at the version in force
-from 30 October 2026. The check proves that the quoted words are in the cited section. It
-does not prove that they support the claim. A set of 50 questions measures the search on
+from 30 October 2026. The check proves that the quoted words are in the cited section,
+also when a quote skips words between its parts. It does not prove that they support the
+claim. A set of 50 questions measures the search on
 every pull request, and a judged run measures the answers. [How it answers](docs/answers.md)
 has the steps and the check, and [Evaluation](docs/evaluation.md) has the method and the
 results.
@@ -136,46 +138,50 @@ The reply looks like this. It has three claims and five sources, cut to two of e
 
 ```json
 {
-  "answer_id": 45,
+  "answer_id": 153,
   "status": "answered",
-  "answer": "If you have worked continuously for less than two years, your employer must give you at least one week's notice. [s. 86] If you have worked continuously for two years or more but less than twelve years, your employer must give you at least one week's notice for each year of continuous employment. [s. 86] If you have worked continuously for twelve years or more, your employer must give you at least twelve weeks' notice. [s. 86]",
+  "answer": "If you have been continuously employed for less than two years, your employer must give you at least one week's notice. [s. 86] If you have been continuously employed for two years or more but less than twelve years, your employer must give you at least one week's notice for each year of continuous employment. [s. 86] If you have been continuously employed for twelve years or more, your employer must give you at least twelve weeks' notice. [s. 86]",
   "claims": [
-    {"text": "If you have worked continuously for less than two years, your employer must give you at least one week's notice.", "section": "86", "quote": "is not less than one week's notice if his period of continuous employment is less than two years", "verdict": "verified"},
-    {"text": "If you have worked continuously for two years or more but less than twelve years, your employer must give you at least one week's notice for each year of continuous employment.", "section": "86", "quote": "is not less than one week's notice for each year of continuous employment if his period of continuous employment is two years or more but less than twelve years", "verdict": "verified"}
+    {"text": "If you have been continuously employed for less than two years, your employer must give you at least one week's notice.", "section": "86", "quote": "is not less than one week's notice if his period of continuous employment is less than two years", "verdict": "verified"},
+    {"text": "If you have been continuously employed for two years or more but less than twelve years, your employer must give you at least one week's notice for each year of continuous employment.", "section": "86", "quote": "is not less than one week's notice for each year of continuous employment if his period of continuous employment is two years or more but less than twelve years", "verdict": "verified"}
   ],
   "sources": [
-    {"act": "ukpga/1996/18", "number": "86", "title": "Rights of employer and employee to minimum notice.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/86", "valid_from": "2026-10-30"},
-    {"act": "ukpga/1996/18", "number": "150", "title": "Resignation.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/150", "valid_from": "2026-10-30"}
+    {"act": "ukpga/1996/18", "number": "86", "title": "Rights of employer and employee to minimum notice.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/86", "valid_from": "2026-10-30", "index_version": "b322764dcff4"},
+    {"act": "ukpga/1996/18", "number": "150", "title": "Resignation.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/150", "valid_from": "2026-10-30", "index_version": "b322764dcff4"}
   ],
-  "latency_ms": 3353
+  "latency_ms": 3387
 }
 ```
 
 Read the stored answer back by its ID:
 
 ```sh
-curl http://127.0.0.1:8000/answers/45
+curl http://127.0.0.1:8000/answers/153
 ```
 
-It has the same answer, claims and sources, shortened here, with the question, the model,
-the request ID and the time it was stored:
+It has the same answer, claims and sources, shortened here, with the question, the request
+ID, the model that served it, the version of the prompt, the token counts and the time it
+was stored:
 
 ```json
 {
-  "id": 45,
-  "request_id": "783ac90b-cd89-4884-b545-2fe0d1242190",
+  "id": 153,
+  "request_id": "e6f728c1-3c6a-4f65-b1c5-6e38b6f929c0",
   "question": "How much notice must my employer give me before ending my job?",
   "status": "answered",
-  "answer": "If you have worked continuously for less than two years, your employer must give you at least one week's notice. [s. 86] ...",
+  "answer": "If you have been continuously employed for less than two years, your employer must give you at least one week's notice. [s. 86] ...",
   "claims": [
-    {"text": "If you have worked continuously for less than two years, your employer must give you at least one week's notice.", "section": "86", "quote": "is not less than one week's notice if his period of continuous employment is less than two years", "verdict": "verified"}
+    {"text": "If you have been continuously employed for less than two years, your employer must give you at least one week's notice.", "section": "86", "quote": "is not less than one week's notice if his period of continuous employment is less than two years", "verdict": "verified"}
   ],
   "sources": [
-    {"act": "ukpga/1996/18", "number": "86", "title": "Rights of employer and employee to minimum notice.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/86", "valid_from": "2026-10-30"}
+    {"act": "ukpga/1996/18", "number": "86", "title": "Rights of employer and employee to minimum notice.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/86", "valid_from": "2026-10-30", "index_version": "b322764dcff4"}
   ],
-  "model": "claude-haiku-4-5",
-  "latency_ms": 3353,
-  "created_at": "2026-11-29T06:32:58.968650Z"
+  "model": "claude-haiku-4-5-20251001",
+  "prompt_version": "c46d15226a96",
+  "input_tokens": 2288,
+  "output_tokens": 192,
+  "latency_ms": 3387,
+  "created_at": "2026-12-13T06:39:38.425091Z"
 }
 ```
 
@@ -185,26 +191,29 @@ source:
 
 ```json
 {
-  "id": 35,
-  "request_id": "56b9ce55-b999-48b4-b43f-de05cf4e545e",
-  "question": "Can I ask my employer for flexible working?",
+  "id": 155,
+  "request_id": "103d540a-88d8-46f4-923b-29082a9ba587",
+  "question": "When is a dismissal for redundancy?",
   "status": "refused",
   "answer": "I cannot answer this from the sections of the Act that I found.",
   "claims": [
-    {"text": "An employee cannot make more than two applications for flexible working to the same employer during any 12 month period.", "section": "80F", "quote": "An employee may not make more than two applications under this section to the same employer during any period of 12 months", "verdict": "quote_not_found"}
+    {"text": "A dismissal is for redundancy when it is wholly or mainly attributable to the requirements of the business for employees to carry out work of a particular kind having ceased or diminished.", "section": "139", "quote": "the dismissal is wholly or mainly attributable to the fact that the requirements of that business for employees to carry out work of a particular kind have ceased or diminished", "verdict": "quote_not_found"}
   ],
   "sources": [
-    {"act": "ukpga/1996/18", "number": "80F", "title": "Statutory right to request contract variation", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/80F", "valid_from": "2026-10-30"}
+    {"act": "ukpga/1996/18", "number": "139", "title": "Redundancy.", "uri": "http://www.legislation.gov.uk/ukpga/1996/18/section/139", "valid_from": "2026-10-30", "index_version": "b322764dcff4"}
   ],
-  "model": "claude-haiku-4-5",
-  "latency_ms": 3148,
-  "created_at": "2026-11-28T07:51:10.840919Z"
+  "model": "claude-haiku-4-5-20251001",
+  "prompt_version": "c46d15226a96",
+  "input_tokens": 3531,
+  "output_tokens": 241,
+  "latency_ms": 2162,
+  "created_at": "2026-12-13T06:39:52.831791Z"
 }
 ```
 
-This record is from 28 November 2026, when a quote had to be one unbroken run. The quote
-leaves out the paragraph letter (a) of s. 80F(4), so it failed. Since then a quote may
-skip words, and this one would pass as `verified_in_parts`.
+Every word of this quote is in s. 139, in order, but it needs four parts: it skips all of
+paragraph (a) with the letter (b), then the number (i), then item (ii). The check allows
+three.
 [Checking the answer](docs/answers.md#checking-the-answer) has the rule.
 
 An ID that does not exist returns 404.
@@ -214,7 +223,7 @@ Logs are structured JSON, one object per line. Every line written during a reque
 quote it when you report a problem. One `/ask` call logs a line like this:
 
 ```json
-{"outcome": "ok", "status": "answered", "question_length": 62, "sections": ["86", "150", "52", "142", "136"], "verdicts": ["verified", "verified", "verified"], "latency_ms": 3353, "event": "ask", "request_id": "783ac90b-cd89-4884-b545-2fe0d1242190", "level": "info", "timestamp": "2026-11-29T06:33:02.298750Z"}
+{"outcome": "ok", "status": "answered", "question_length": 62, "sections": ["86", "150", "52", "142", "136"], "verdicts": ["verified", "verified", "verified"], "latency_ms": 3387, "event": "ask", "request_id": "e6f728c1-3c6a-4f65-b1c5-6e38b6f929c0", "level": "info", "timestamp": "2026-12-13T06:39:41.757247Z"}
 ```
 
 The question itself is never logged, only its length, the sections found for it and what

@@ -185,6 +185,9 @@ that do not are the wrong answer above.
 Answers in the second run took 1.2 to 12.2 seconds, median 3.2, against a median of 1.9
 on 21 November. The slowest was the reply with 25 claims.
 
+Since then the check accepts a quote that skips words. The [evaluation](evaluation.md)
+has both runs.
+
 ## What is not there yet
 
 - Nothing in a request checks that a quote supports its claim, or that the claims answer
