@@ -241,6 +241,7 @@ them from `values.yaml` and [the two Secrets](docs/kubernetes.md).
 | `CLAUDE_API_TOKEN` | yes | none | Your Claude API key. |
 | `CLAUDE_MODEL` | no | `claude-haiku-4-5` | Which model answers. |
 | `CLAUDE_TIMEOUT_SECONDS` | no | `60.0` | How long to wait for Claude. |
+| `ASK_DAILY_LIMIT` | no | none | How many answers one UTC day may store. After that `/ask` replies 429 with a `Retry-After` header. No limit when unset. |
 | `DATABASE_URL` | no | `sqlite+aiosqlite:///./chapter_and_verse.db` | Which database to use. `/ask` needs Postgres with pgvector. Compose sets it to its own Postgres. |
 | `POSTGRES_PASSWORD` | with compose or kind | none | Password for Postgres. Compose passes it to its container. On kind, it goes into the `postgres` Secret. |
 | `TEST_DATABASE_URL` | no | none | A Postgres server for the retrieval tests. They create and drop a database of their own on it. |

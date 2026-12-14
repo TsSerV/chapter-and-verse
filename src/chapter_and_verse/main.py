@@ -13,6 +13,7 @@ from chapter_and_verse.config import get_settings
 from chapter_and_verse.db import Answer, get_session
 from chapter_and_verse.embeddings import FastEmbedder
 from chapter_and_verse.errors import register_error_handlers
+from chapter_and_verse.limits import enforce_daily_limit
 from chapter_and_verse.llm import (
     PROMPT_VERSION,
     Answerer,
@@ -89,8 +90,10 @@ def health() -> HealthResponse:
 
 @app.post(
     "/ask",
+    dependencies=[Depends(enforce_daily_limit)],
     responses={
-        503: {"model": ErrorResponse, "description": "An upstream service failed."}
+        429: {"model": ErrorResponse, "description": "The daily limit is reached."},
+        503: {"model": ErrorResponse, "description": "An upstream service failed."},
     },
 )
 async def ask(
