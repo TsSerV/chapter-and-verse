@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import NonNegativeInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,8 @@ class Settings(DatabaseSettings):
     claude_api_token: SecretStr
     claude_model: str = "claude-haiku-4-5"
     claude_timeout_seconds: float = 60.0
+    # Answers stored in one UTC day before /ask replies 429. None means no limit.
+    ask_daily_limit: NonNegativeInt | None = None
 
 
 @lru_cache
