@@ -54,5 +54,10 @@ spec:
                   key: CLAUDE_API_TOKEN
             - name: CLAUDE_MODEL
               value: {{ .Values.claude.model | quote }}
+            {{- /* Not `with`: it skips 0, and 0 is a valid limit. */}}
+            {{- if ne (toString .Values.askDailyLimit) "" }}
+            - name: ASK_DAILY_LIMIT
+              value: {{ .Values.askDailyLimit | quote }}
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

@@ -1,0 +1,38 @@
+{{- if .Values.loadAct }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-load-act
+  labels:
+    {{- include "cav.labels" . | nindent 4 }}
+    app.kubernetes.io/component: load-act
+  annotations:
+    # Runs after the migrations and the API pods, only when loadAct is set.
+    helm.sh/hook: post-install,post-upgrade
+    # Keeps the last run, so its log with the index version stays readable.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "cav.labels" . | nindent 8 }}
+        app.kubernetes.io/component: load-act
+    spec:
+      restartPolicy: Never
+      securityContext:
+        {{- include "cav.podSecurity" . | nindent 8 }}
+      containers:
+        - name: load-act
+          {{- include "cav.image" . | nindent 10 }}
+          # Fetches the Act from legislation.gov.uk and replaces it in one transaction.
+          command: ["python", "-m", "chapter_and_verse.ingest", {{ .Values.loadAct | quote }}]
+          securityContext:
+            {{- include "cav.containerSecurity" . | nindent 12 }}
+          # Only the database env. Loading an Act never calls Claude.
+          env:
+            {{- include "cav.databaseEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+{{- end }}
