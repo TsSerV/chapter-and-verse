@@ -64,5 +64,27 @@ To reach the API, keep this running in its own terminal:
 kubectl port-forward svc/chapter-and-verse 8000:8000
 ```
 
-`kind delete cluster --name chapter-and-verse` removes everything, the stored answers
-included.
+### Load an Act
+
+The database starts empty, so `/ask` has nothing to search. Name an Act in the upgrade
+and a Job loads it after the migrations:
+
+```sh
+helm upgrade --install chapter-and-verse charts/chapter-and-verse \
+  --set loadAct=ukpga/1996/18 --wait --timeout 15m
+kubectl logs job/chapter-and-verse-load-act | tail -1
+```
+
+The Job fetches the Act from legislation.gov.uk, replaces the stored copy in one
+transaction and prints the version of the index it built. An upgrade without `loadAct`
+loads nothing, so a deploy never changes the index unless it says so.
+
+### Limit the answers in a day
+
+`--set askDailyLimit=200` makes `/ask` reply 429 after 200 stored answers in one UTC
+day. With no value there is no limit. `0` stops `/ask` until the value changes.
+
+### Remove the cluster
+
+`kind delete cluster --name chapter-and-verse` removes everything, the loaded Act and the
+stored answers included.

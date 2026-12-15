@@ -6,6 +6,13 @@ image:
 
 replicas: 2
 
+# Answers stored in one UTC day before /ask replies 429. Empty means no limit, 0 stops /ask.
+askDailyLimit: ""
+
+# An Act to load after this install or upgrade, for example ukpga/1996/18.
+# Empty loads nothing, so an upgrade never changes the index by accident.
+loadAct: ""
+
 claude:
   model: claude-haiku-4-5
   secretName: claude-api
