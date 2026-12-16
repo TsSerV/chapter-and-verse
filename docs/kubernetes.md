@@ -28,8 +28,7 @@ kubectl create secret generic claude-api \
   --from-literal=CLAUDE_API_TOKEN="$(grep '^CLAUDE_API_TOKEN=' .env | cut -d= -f2-)"
 ```
 
-Start Postgres. `deploy/kind/postgres.yaml` is for a local cluster only. A deployed
-service uses a managed database.
+Start Postgres. `deploy/kind/postgres.yaml` is for a local cluster only.
 
 ```sh
 kubectl apply -f deploy/kind/postgres.yaml

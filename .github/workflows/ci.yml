@@ -98,3 +98,5 @@ jobs:
       # No state and no AWS credentials. The lock file is used as committed.
       - run: terraform -chdir=infra/aws init -backend=false -input=false -lockfile=readonly
       - run: terraform -chdir=infra/aws validate
+      - run: terraform -chdir=infra/vm init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=infra/vm validate
