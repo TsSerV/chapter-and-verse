@@ -336,6 +336,7 @@ deploy/mlflow/           the MLflow server for the model registry, on your own m
 deploy/grafana/          Grafana settings and the dashboard for vLLM
 deploy/aws/              Karpenter's GPU node pool, and the GPU check Job, for EKS
 infra/aws/               Terraform for a temporary EKS cluster, and the IAM and queue for Karpenter
+infra/vm/                Terraform for one VM with k3s, no inbound port and no SSH
 docs/                    how it answers, the evaluation, guides for kind, the model registry and the GPU cluster, and the measurements
 .github/workflows/       CI: the checks, the search hit rate, the image build, the chart lint, the Terraform checks
 ```

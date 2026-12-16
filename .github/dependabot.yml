@@ -37,7 +37,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "terraform"
-    directory: "/infra/aws"
+    directories: ["/infra/aws", "/infra/vm"]
     schedule:
       interval: "weekly"
     commit-message:
