@@ -19,7 +19,8 @@ retried. Every answer, refused or not, is stored with its question, its claims a
 each check found, the sections it was given, the date their text is in force from and the
 version of the index they were searched in, the model that wrote it, the version of the
 prompt, its token counts, latency and request ID, and `GET /answers/{answer_id}` reads it
-back.
+back. With `ASK_DAILY_LIMIT` set, `/ask` replies 429 once that many answers are stored in
+one UTC day, so the cost of a public address has a ceiling.
 `GET /health` reports that the process can serve requests.
 
 Open models now run on a GPU in AWS, served by vLLM behind KServe on an EKS cluster that
@@ -37,6 +38,8 @@ claim. A set of 50 questions measures the search on
 every pull request, and a judged run measures the answers. [How it answers](docs/answers.md)
 has the steps and the check, and [Evaluation](docs/evaluation.md) has the method and the
 results.
+
+The service is not public yet.
 
 ## Results
 
@@ -255,7 +258,8 @@ The last two are read from the environment only, not from `.env`.
   claim, and a first look at the results.
 - [Evaluation](docs/evaluation.md): the 50 questions, the check of the search in CI, and
   the judged answers.
-- [Running on Kubernetes](docs/kubernetes.md): the service on a local kind cluster.
+- [Running on Kubernetes](docs/kubernetes.md): the service on a local kind cluster,
+  with a Job that loads an Act.
 - [Registering models in MLflow](docs/model-registry.md): which model is served, at which
   commit, with which settings.
 - [Serving models on a GPU in AWS](docs/gpu-on-aws.md): a temporary EKS cluster, what it
