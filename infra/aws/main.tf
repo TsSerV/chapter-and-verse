@@ -23,7 +23,7 @@ module "vpc" {
 
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "21.30.2"
+  version = "21.31.0"
 
   name               = var.name
   kubernetes_version = "1.37"
@@ -71,7 +71,7 @@ module "eks" {
 # interruptions. The GPU nodes themselves come from the NodePool in deploy/aws/karpenter.yaml.
 module "karpenter" {
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
-  version = "21.30.2"
+  version = "21.31.0"
 
   cluster_name = module.eks.cluster_name
 
