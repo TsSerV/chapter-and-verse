@@ -18,7 +18,7 @@ ENV FASTEMBED_CACHE_PATH=/app/models
 RUN /app/.venv/bin/python -c "from chapter_and_verse.embeddings import FastEmbedder; FastEmbedder()" \
     && chmod -R a+rX /app/models
 
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.13-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 RUN groupadd --system --gid 999 app \
     && useradd --system --uid 999 --gid 999 --no-create-home app
